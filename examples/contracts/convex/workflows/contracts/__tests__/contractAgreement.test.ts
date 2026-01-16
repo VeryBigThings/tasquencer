@@ -9,6 +9,66 @@
  * - Ensure workflow state synchronizes with domain state
  */
 
+/**
+ * REASONING FOR LLM MOCKING AT MODULE LEVEL:
+ * - Vitest requires vi.mock() to be hoisted (called before imports)
+ * - Mock must be at top of file, not in beforeEach
+ * - This intercepts all calls to 'ai' package's generateText
+ */
+vi.mock('ai', async () => {
+  const actual = await vi.importActual('ai')
+  return {
+    ...actual,
+    generateText: vi.fn(async ({ system }) => {
+      // Generation prompt → return mock agreement
+      if (system?.includes('legal contract generation assistant')) {
+        return {
+          text: `MASTER SERVICE AGREEMENT
+
+This Agreement is entered into as of [Date].
+
+1. PARTIES
+Parties as specified.
+
+2. PAYMENT TERMS
+All invoices shall be paid within 30 days of receipt.
+
+3. LIABILITY
+Maximum liability is capped at $1,000,000.
+
+4. SIGNATURES
+[Signature blocks]`,
+        }
+      }
+
+      // Review prompt → return mock proposals JSON
+      if (system?.includes('legal contract reviewer')) {
+        return {
+          text: JSON.stringify({
+            proposals: [
+              {
+                type: 'modification',
+                section: 'Payment Terms',
+                originalText: 'Payment due in 60 days',
+                proposedText: 'Payment due in 30 days',
+                rationale: 'Company policy requires 30-day payment terms',
+              },
+              {
+                type: 'addition',
+                section: 'Liability',
+                proposedText: 'Liability cap of $1,000,000',
+                rationale: 'Standard liability protection required',
+              },
+            ],
+          }),
+        }
+      }
+
+      return { text: 'Mock LLM response' }
+    }),
+  }
+})
+
 import { describe, it, vi, beforeEach, afterEach, expect } from 'vitest'
 import { setup, waitForFlush, setupContractsAuthorization, createUser } from '../../../__tests__/helpers.test'
 import { api, components } from '../../../_generated/api'
@@ -198,31 +258,198 @@ describe('Contract Agreement Workflow', () => {
       // generateAgreement is 'started' (not just 'enabled') due to auto-trigger
       expect(taskStates.generateAgreement).toBe('started')
 
-      /**
-       * TODO: Complete full workflow test
-       *
-       * REASONING FOR STOPPING HERE:
-       * - generateAgreement triggers LLM action (actions.ts)
-       * - LLM action requires OPENAI_API_KEY and actual API calls
-       * - Need to mock LLM responses or implement test fixtures
-       * - Current implementation has TODOs in api/llm.ts callbacks
-       *
-       * NEXT STEPS TO COMPLETE THIS TEST:
-       * 1. Mock LLM generateText() responses
-       * 2. Verify generateAgreement completes and creates version
-       * 3. Complete uploadClientDraft (user uploads draft)
-       * 4. Complete runReview (LLM reviews, creates proposals)
-       * 5. Complete applyProposals (user accepts/rejects)
-       * 6. Verify workflow reaches 'completed' state
-       * 7. Verify agreement final status is 'approved' or 'rejected'
-       *
-       * For now, this test verifies:
-       * ✓ Workflow initialization creates agreement
-       * ✓ Authorization setup works
-       * ✓ setupPolicies task can be claimed and completed
-       * ✓ Workflow advances to generateAgreement task
-       * ✓ Auto-trigger pattern works (task auto-starts)
-       */
+      // Step 10: Wait for LLM generation action to complete
+      // REASONING: generateAgreement's onStarted schedules LLM action
+      // LLM action (mocked) calls storeGeneratedAgreement
+      // storeGeneratedAgreement completes the work item
+      await waitForFlush(t)
+
+      // Verify agreement version was created by LLM callback
+      const version1 = await t.run(async (ctx) => {
+        const versions = await ctx.db
+          .query('agreementVersions')
+          .withIndex('by_agreement_id', (q) => q.eq('agreementId', agreement!._id))
+          .collect()
+        return versions[0]
+      })
+      expect(version1).toBeDefined()
+      expect(version1?.versionNumber).toBe(1)
+      expect(version1?.content).toContain('MASTER SERVICE AGREEMENT')
+      expect(version1?.status).toBe('ready')
+
+      // Step 11: Verify generateAgreement completed and uploadClientDraft enabled
+      // REASONING: LLM callback completed work item, workflow advanced
+      taskStates = await t.run(async (ctx) => {
+        return await getWorkflowTaskStates(ctx.db, {
+          workflowName: 'contractAgreement',
+          workflowId,
+        })
+      })
+      expect(taskStates.generateAgreement).toBe('completed')
+      expect(taskStates.uploadClientDraft).toBe('enabled')
+
+      // Verify agreement status updated
+      const agreementAfterGen = await t.run(async (ctx) => {
+        return await ctx.db.get(agreement!._id)
+      })
+      expect(agreementAfterGen?.status).toBe('pending_review')
+      expect(agreementAfterGen?.currentVersionId).toBe(version1?._id)
+
+      // Step 12: Complete uploadClientDraft work item
+      // REASONING: User uploads client's version of agreement
+      const uploadWorkItem = await t.run(async (ctx) => {
+        const allWorkItems = await ctx.db.query('tasquencerWorkItems').collect()
+        return allWorkItems.find(
+          (wi) => wi.name === 'uploadClientDraft' && wi.parent.workflowId === workflowId,
+        )
+      })
+      expect(uploadWorkItem).toBeDefined()
+
+      // Start work item (claim)
+      await t.mutation(api.workflows.contracts.api.workflow.startWorkItem, {
+        workItemId: uploadWorkItem!._id,
+        args: {
+          name: 'uploadClientDraft',
+        },
+      })
+
+      // Complete with client draft upload
+      // REASONING: User provides client's draft text and optional notes
+      await t.mutation(api.workflows.contracts.api.workflow.completeWorkItem, {
+        workItemId: uploadWorkItem!._id,
+        args: {
+          name: 'uploadClientDraft',
+          payload: {
+            clientDraftStorageId: 'mock-file-id',
+            clientDraftText: 'Client draft: Payment due in 60 days...',
+            notes: 'Client sent their standard MSA',
+          },
+        },
+      })
+
+      // Step 13: Verify uploadClientDraft completed and runReview started
+      // REASONING: runReview is auto-trigger system task (like generateAgreement)
+      taskStates = await t.run(async (ctx) => {
+        return await getWorkflowTaskStates(ctx.db, {
+          workflowName: 'contractAgreement',
+          workflowId,
+        })
+      })
+      expect(taskStates.uploadClientDraft).toBe('completed')
+      expect(taskStates.runReview).toBe('started')
+
+      // Verify version 2 created (client draft)
+      const version2 = await t.run(async (ctx) => {
+        const versions = await ctx.db
+          .query('agreementVersions')
+          .withIndex('by_agreement_id', (q) => q.eq('agreementId', agreement!._id))
+          .collect()
+        return versions.find((v) => v.versionNumber === 2)
+      })
+      expect(version2).toBeDefined()
+      expect(version2?.content).toContain('Client draft')
+      expect(version2?.status).toBe('draft')
+
+      // Step 14: Wait for runReview LLM action to complete
+      // REASONING: runReview auto-starts and schedules LLM review action
+      // Mocked LLM returns proposals, storeReviewProposals completes work item
+      await waitForFlush(t)
+
+      // Verify proposals were created by LLM callback
+      const proposals = await t.run(async (ctx) => {
+        return await ctx.db
+          .query('reviewProposals')
+          .withIndex('by_version_id', (q) => q.eq('versionId', version2!._id))
+          .collect()
+      })
+      expect(proposals.length).toBeGreaterThan(0)
+      // Mock returns 2 proposals (1 modification, 1 addition)
+      expect(proposals).toHaveLength(2)
+      expect(proposals[0].type).toBe('modification')
+      expect(proposals[0].status).toBe('pending')
+      expect(proposals[1].type).toBe('addition')
+
+      // Step 15: Verify runReview completed and applyProposals enabled
+      // REASONING: storeReviewProposals callback completes runReview work item
+      taskStates = await t.run(async (ctx) => {
+        return await getWorkflowTaskStates(ctx.db, {
+          workflowName: 'contractAgreement',
+          workflowId,
+        })
+      })
+      expect(taskStates.runReview).toBe('completed')
+      expect(taskStates.applyProposals).toBe('enabled')
+
+      // Step 16: Complete applyProposals work item
+      // REASONING: User reviews proposals and decides which to accept/reject
+      const applyWorkItem = await t.run(async (ctx) => {
+        const allWorkItems = await ctx.db.query('tasquencerWorkItems').collect()
+        return allWorkItems.find(
+          (wi) => wi.name === 'applyProposals' && wi.parent.workflowId === workflowId,
+        )
+      })
+      expect(applyWorkItem).toBeDefined()
+
+      // Start work item (claim)
+      await t.mutation(api.workflows.contracts.api.workflow.startWorkItem, {
+        workItemId: applyWorkItem!._id,
+        args: {
+          name: 'applyProposals',
+        },
+      })
+
+      // Complete with proposal decisions
+      // REASONING: Accept first proposal, reject second, approve agreement
+      await t.mutation(api.workflows.contracts.api.workflow.completeWorkItem, {
+        workItemId: applyWorkItem!._id,
+        args: {
+          name: 'applyProposals',
+          payload: {
+            acceptedProposalIds: [proposals[0]._id],
+            rejectedProposalIds: [proposals[1]._id],
+            finalStatus: 'approved',
+          },
+        },
+      })
+
+      // Step 17: Verify workflow completed
+      // REASONING: Last task completes → workflow reaches end condition
+      const finalWorkflow = await t.run(async (ctx) => {
+        return await ctx.db.get(workflowId)
+      })
+      expect(finalWorkflow?.state).toBe('completed')
+
+      // Step 18: Verify final agreement status
+      // REASONING: Domain state should reflect user's decision
+      const finalAgreement = await t.run(async (ctx) => {
+        return await ctx.db.get(agreement!._id)
+      })
+      expect(finalAgreement?.status).toBe('approved')
+
+      // Step 19: Verify proposal statuses updated
+      // REASONING: Bulk update should have set accepted/rejected
+      const updatedProposals = await t.run(async (ctx) => {
+        return await ctx.db
+          .query('reviewProposals')
+          .withIndex('by_version_id', (q) => q.eq('versionId', version2!._id))
+          .collect()
+      })
+      expect(updatedProposals[0].status).toBe('accepted')
+      expect(updatedProposals[1].status).toBe('rejected')
+
+      // Step 20: Verify all tasks completed
+      // REASONING: Full workflow should show all tasks in 'completed' state
+      const finalTaskStates = await t.run(async (ctx) => {
+        return await getWorkflowTaskStates(ctx.db, {
+          workflowName: 'contractAgreement',
+          workflowId,
+        })
+      })
+      expect(finalTaskStates.setupPolicies).toBe('completed')
+      expect(finalTaskStates.generateAgreement).toBe('completed')
+      expect(finalTaskStates.uploadClientDraft).toBe('completed')
+      expect(finalTaskStates.runReview).toBe('completed')
+      expect(finalTaskStates.applyProposals).toBe('completed')
 
       // Cleanup
       safeAuthSpy.mockRestore()
