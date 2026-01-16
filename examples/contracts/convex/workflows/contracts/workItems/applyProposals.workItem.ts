@@ -1,0 +1,99 @@
+import { Builder } from '../../../tasquencer'
+import { authService } from '../../../authorization'
+import { z } from 'zod'
+import { zid } from 'convex-helpers/server/zod4'
+import { startAndClaimWorkItem } from './helpers'
+import { initializeContractsWorkItemAuth } from './helpersAuth'
+import {
+  getAgreementByWorkflowId,
+  getLatestVersionForAgreement,
+  updateAgreementStatus,
+  bulkUpdateProposalStatuses,
+} from '../db'
+import invariant from 'tiny-invariant'
+
+// Authorization policy for applying proposals
+const reviewWritePolicy = authService.policies.requireScope('contracts:review:write')
+
+// Work item actions
+const applyProposalsActions = authService.builders.workItemActions
+  .start(z.never(), reviewWritePolicy, async ({ mutationCtx, workItem }) => {
+    await startAndClaimWorkItem(mutationCtx, workItem)
+  })
+  .complete(
+    z.object({
+      acceptedProposalIds: z.array(zid('reviewProposals')),
+      rejectedProposalIds: z.array(zid('reviewProposals')),
+      finalStatus: z.enum(['approved', 'rejected']),
+    }),
+    reviewWritePolicy,
+    async ({ mutationCtx, workItem, parent }, payload) => {
+      // Get agreement
+      const agreement = await getAgreementByWorkflowId(
+        mutationCtx.db,
+        parent.workflow.id,
+      )
+      invariant(agreement, 'AGREEMENT_NOT_FOUND')
+
+      // Update proposal statuses
+      if (payload.acceptedProposalIds.length > 0) {
+        await bulkUpdateProposalStatuses(
+          mutationCtx.db,
+          payload.acceptedProposalIds,
+          'accepted',
+        )
+      }
+
+      if (payload.rejectedProposalIds.length > 0) {
+        await bulkUpdateProposalStatuses(
+          mutationCtx.db,
+          payload.rejectedProposalIds,
+          'rejected',
+        )
+      }
+
+      // Update agreement final status
+      await updateAgreementStatus(mutationCtx.db, agreement._id, payload.finalStatus)
+
+      await workItem.complete()
+    },
+  )
+
+// Create the work item
+export const applyProposalsWorkItem = Builder.workItem('applyProposals').withActions(
+  applyProposalsActions.build(),
+)
+
+// Create the task with initialization
+export const applyProposalsTask = Builder.task(applyProposalsWorkItem).withActivities({
+  onEnabled: async ({ workItem, mutationCtx, parent }) => {
+    // Get agreement from parent workflow
+    const agreement = await getAgreementByWorkflowId(
+      mutationCtx.db,
+      parent.workflow.id,
+    )
+    invariant(agreement, 'AGREEMENT_NOT_FOUND')
+
+    // Get latest version (should have proposals)
+    const latestVersion = await getLatestVersionForAgreement(
+      mutationCtx.db,
+      agreement._id,
+    )
+    invariant(latestVersion, 'NO_VERSION_FOUND')
+
+    // Initialize work item
+    const workItemId = await workItem.initialize()
+
+    // Initialize work item metadata with authorization
+    await initializeContractsWorkItemAuth(mutationCtx, workItemId, {
+      scope: 'contracts:review:write',
+      agreementId: agreement._id,
+      payload: {
+        type: 'applyProposals',
+        taskName: 'Apply Review Proposals',
+        priority: 'urgent',
+        versionId: latestVersion._id,
+      },
+    })
+  },
+})
