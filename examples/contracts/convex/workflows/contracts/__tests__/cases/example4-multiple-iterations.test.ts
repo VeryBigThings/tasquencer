@@ -36,7 +36,7 @@ describe('Example 4: Multiple Review Iterations - Version Management', () => {
     const t = setup()
 
     // Create agreement
-    const { agreementId, workflowId } = await t.run(async (ctx) => {
+    const { agreementId } = await t.run(async (ctx) => {
       const wfId = await ctx.db.insert('tasquencerWorkflows', {
         name: 'contractAgreement',
         path: ['contractAgreement'],

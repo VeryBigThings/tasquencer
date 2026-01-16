@@ -46,7 +46,6 @@ import { setup, waitForFlush, setupContractsAuthorization, createUser } from '..
 import { api, components } from '../../../../_generated/api'
 import { authComponent } from '../../../../auth'
 import type { Id } from '../../../../_generated/dataModel'
-import { getWorkflowTaskStates } from '../../api/workflow'
 
 function makeMockAuthUser(userId: Id<'users'>) {
   const now = Date.now()
