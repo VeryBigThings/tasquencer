@@ -1,0 +1,169 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Suspense } from 'react'
+import { useContract } from '@/features/contracts/hooks/useContract'
+import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/components/card'
+import { Badge } from '@repo/ui/components/badge'
+import { Button } from '@repo/ui/components/button'
+import { STATUS_BADGE_VARIANTS, STATUS_LABELS, AGREEMENT_TYPE_LABELS } from '@/features/contracts/constants'
+import { Textarea } from '@repo/ui/components/textarea'
+import { ArrowLeft, FileText } from 'lucide-react'
+import type { Id } from '@/convex/_generated/dataModel'
+
+export const Route = createFileRoute('/_app/contracts/$agreementId')({
+  component: AgreementDetailPage,
+  params: {
+    parse: ({ agreementId }) => ({
+      agreementId: agreementId as Id<'agreements'>,
+    }),
+  },
+})
+
+function AgreementDetailPage() {
+  const { agreementId } = Route.useParams()
+
+  return (
+    <div className="container mx-auto p-6">
+      <Link to="/contracts">
+        <Button variant="ghost" size="sm" className="mb-4">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Agreements
+        </Button>
+      </Link>
+
+      <Suspense fallback={<div>Loading agreement...</div>}>
+        <AgreementDetail agreementId={agreementId} />
+      </Suspense>
+    </div>
+  )
+}
+
+function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
+  const contractData = useContract(agreementId)
+
+  if (!contractData || !contractData.agreement) {
+    return <div>Agreement not found</div>
+  }
+
+  const { agreement, versions, taskStates } = contractData
+
+  const currentVersion = versions.find((v) => v._id === agreement.currentVersionId) ?? versions[0]
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Main content */}
+      <div className="lg:col-span-2 space-y-6">
+        {/* Agreement header */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between">
+              <div>
+                <CardTitle className="text-2xl">{agreement.title}</CardTitle>
+                <p className="text-muted-foreground mt-1">
+                  {agreement.clientName} •{' '}
+                  {AGREEMENT_TYPE_LABELS[agreement.agreementType]}
+                </p>
+              </div>
+              <Badge variant={STATUS_BADGE_VARIANTS[agreement.status]}>
+                {STATUS_LABELS[agreement.status]}
+              </Badge>
+            </div>
+          </CardHeader>
+        </Card>
+
+        {/* Current version content */}
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              Current Version
+              {currentVersion && ` (v${currentVersion.versionNumber})`}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {currentVersion ? (
+              <Textarea
+                value={currentVersion.content}
+                readOnly
+                className="min-h-[400px] font-mono text-sm"
+              />
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p>No version created yet</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Sidebar */}
+      <div className="space-y-6">
+        {/* Workflow progress */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Workflow Progress</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {Object.entries(taskStates).map(([taskName, state]) => (
+              <div key={taskName} className="flex items-center justify-between">
+                <span className="text-sm">{taskName}</span>
+                <Badge
+                  variant={
+                    state === 'completed'
+                      ? 'default'
+                      : state === 'started'
+                        ? 'secondary'
+                        : state === 'enabled'
+                          ? 'secondary'
+                          : 'outline'
+                  }
+                >
+                  {state}
+                </Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Version timeline */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Version History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {versions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No versions yet</p>
+            ) : (
+              <div className="space-y-3">
+                {versions.map((version) => (
+                  <div
+                    key={version._id}
+                    className={`p-3 rounded border ${
+                      version._id === agreement.currentVersionId
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="font-medium">v{version.versionNumber}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {new Date(version.createdAt).toLocaleDateString()}
+                        </div>
+                        {version.notes && (
+                          <p className="text-sm mt-1">{version.notes}</p>
+                        )}
+                      </div>
+                      <Badge variant={version.status === 'ready' ? 'default' : 'outline'}>
+                        {version.status}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}

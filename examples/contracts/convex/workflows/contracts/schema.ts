@@ -54,7 +54,7 @@ const agreementVersions = defineTable({
 const policyRules = defineTable({
   title: v.string(),
   description: v.optional(v.string()),
-  fileStorageId: v.id('_storage'), // Convex file storage reference
+  fileStorageId: v.optional(v.id('_storage')), // Convex file storage reference (optional for text-only policies)
   extractedText: v.string(), // Text content for LLM context
   category: v.optional(v.string()), // e.g., 'payment_terms', 'liability', 'termination'
   isActive: v.boolean(),
@@ -67,7 +67,7 @@ const policyRules = defineTable({
 const exampleAgreements = defineTable({
   title: v.string(),
   description: v.optional(v.string()),
-  fileStorageId: v.id('_storage'), // Convex file storage reference
+  fileStorageId: v.optional(v.id('_storage')), // Convex file storage reference (optional for text-only examples)
   extractedText: v.string(), // Text content for LLM context
   category: v.optional(v.string()), // e.g., 'msa', 'sow', 'nda'
   isActive: v.boolean(),

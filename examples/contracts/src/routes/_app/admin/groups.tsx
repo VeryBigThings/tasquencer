@@ -108,8 +108,8 @@ function RouteComponent() {
       // Set selected role IDs from current assignments
       const currentRoleIds =
         groupRoles
-          ?.filter((gr) => gr.groupId === selectedGroup._id)
-          .map((gr) => gr.roleId) || []
+          ?.filter((gr: { groupId: string }) => gr.groupId === selectedGroup._id)
+          .map((gr: { roleId: string }) => gr.roleId) || []
       setSelectedRoleIds(new Set(currentRoleIds))
     }
   }, [editDialogOpen, selectedGroup, groupRoles])
@@ -145,10 +145,10 @@ function RouteComponent() {
       })
 
       // Get current role assignments
-      const currentRoleIds = new Set(
+      const currentRoleIds = new Set<string>(
         groupRoles
-          ?.filter((gr) => gr.groupId === selectedGroup._id)
-          .map((gr) => gr.roleId) || [],
+          ?.filter((gr: { groupId: string }) => gr.groupId === selectedGroup._id)
+          .map((gr: { roleId: string }) => gr.roleId) || [],
       )
 
       // Assign new roles
@@ -163,7 +163,7 @@ function RouteComponent() {
 
       // Remove unselected roles
       for (const roleId of currentRoleIds) {
-        if (!selectedRoleIds.has(roleId)) {
+        if (!selectedRoleIds.has(roleId as string)) {
           await removeRoleFromGroup({
             groupId: selectedGroup._id,
             roleId: roleId,
@@ -223,7 +223,7 @@ function RouteComponent() {
 
   const groupToRoles = new Map<string, string[]>()
   for (const assignment of groupRoles) {
-    const role = roles.find((r) => r._id === assignment.roleId)
+    const role = roles.find((r: { _id: string }) => r._id === assignment.roleId)
     if (!role) continue
 
     const existing = groupToRoles.get(assignment.groupId) || []
@@ -290,7 +290,7 @@ function RouteComponent() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-semibold">
-            {groups.filter((g) => g.isActive).length}
+            {groups.filter((g: { isActive: boolean }) => g.isActive).length}
           </p>
         </div>
       </div>
@@ -349,7 +349,7 @@ function RouteComponent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {groups.map((group) => {
+                {groups.map((group: Group) => {
                   const assignedRoles = groupToRoles.get(group._id) || []
                   return (
                     <TableRow
@@ -531,7 +531,7 @@ function RouteComponent() {
                 </p>
               ) : (
                 <div className="divide-y rounded-lg border max-h-48 overflow-y-auto">
-                  {roles.map((role) => {
+                  {roles.map((role: { _id: string; name: string; description: string; isActive: boolean; scopes: string[] }) => {
                     const isChecked = selectedRoleIds.has(role._id)
                     return (
                       <label

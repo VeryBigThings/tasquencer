@@ -26,9 +26,13 @@ export const generateAgreementContent = internalAction({
     exampleTexts: v.array(v.string()),
   },
   handler: async (ctx, args) => {
+    console.log('[generateAgreementContent] Starting LLM generation for:', args.title)
+    console.log('[generateAgreementContent] Policies:', args.policyTexts.length, 'Examples:', args.exampleTexts.length)
+
     try {
-      // Get language model
-      const model = getLanguageModel('openai')
+      // Get language model (uses configured provider from env)
+      const model = getLanguageModel() as any
+      console.log('[generateAgreementContent] Using LLM provider:', process.env.LLM_PROVIDER || 'anthropic (default)')
 
       // Build prompt
       const userPrompt = buildGeneratePrompt({
@@ -41,13 +45,14 @@ export const generateAgreementContent = internalAction({
 
       // Generate agreement text (plain text output)
       const result = await generateText({
-        model,
+        model: model,
         system: GENERATE_AGREEMENT_SYSTEM_PROMPT,
         prompt: userPrompt,
       })
 
       // Validate generated text
       const agreementText = validateGeneratedAgreement(result.text)
+      console.log('[generateAgreementContent] Generated text length:', agreementText.length)
 
       // Store result and complete work item via callback mutation
       // REASONING: Actions can't directly modify DB, must call mutations
@@ -59,7 +64,16 @@ export const generateAgreementContent = internalAction({
           generatedContent: agreementText,
         },
       )
+
+      console.log('[generateAgreementContent] ✓ Generation complete and stored')
     } catch (error) {
+      console.error('[generateAgreementContent] ERROR:', error)
+      console.error('[generateAgreementContent] Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        name: error instanceof Error ? error.name : undefined,
+      })
+
       // Handle error and fail work item via callback mutation
       // REASONING: Even errors must be handled in mutations for atomicity
       await ctx.runMutation(
@@ -86,9 +100,12 @@ export const reviewClientDraft = internalAction({
     policyTexts: v.array(v.string()),
   },
   handler: async (ctx, args) => {
+    console.log('[reviewClientDraft] Starting LLM review for version:', args.versionId)
+
     try {
-      // Get language model
-      const model = getLanguageModel('openai')
+      // Get language model (uses configured provider from env)
+      const model = getLanguageModel()
+      console.log('[reviewClientDraft] Using LLM provider:', process.env.LLM_PROVIDER || 'anthropic (default)')
 
       // Build prompt
       const userPrompt = buildReviewPrompt({
@@ -101,7 +118,7 @@ export const reviewClientDraft = internalAction({
       // REASONING: AI SDK Output.object() requires newer version
       // For production, consider upgrading AI SDK or using response_format in OpenAI
       const result = await generateText({
-        model,
+        model: model as any,
         system: REVIEW_AGREEMENT_SYSTEM_PROMPT,
         prompt: userPrompt,
       })

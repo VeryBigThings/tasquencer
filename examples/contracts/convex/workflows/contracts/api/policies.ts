@@ -69,7 +69,7 @@ export const uploadPolicyRule = mutation({
   args: {
     title: v.string(),
     description: v.optional(v.string()),
-    fileStorageId: v.id('_storage'),
+    fileStorageId: v.optional(v.id('_storage')),
     extractedText: v.string(),
     category: v.optional(v.string()),
   },
@@ -148,7 +148,7 @@ export const uploadExampleAgreement = mutation({
   args: {
     title: v.string(),
     description: v.optional(v.string()),
-    fileStorageId: v.id('_storage'),
+    fileStorageId: v.optional(v.id('_storage')),
     extractedText: v.string(),
     category: v.optional(v.string()),
   },

@@ -117,7 +117,7 @@ function RouteComponent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.map((user, index) => (
+                {users.map((user: { _id: string }, index: number) => (
                   <TableRow key={user._id} className="group transition-colors">
                     <TableCell className="px-6 py-4 text-muted-foreground">
                       <Badge

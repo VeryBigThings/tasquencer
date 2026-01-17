@@ -74,13 +74,13 @@ function RouteComponent() {
 
   useEffect(() => {
     if (userMemberships) {
-      setSelectedGroupIds(new Set(userMemberships.map((m) => m.groupId)))
+      setSelectedGroupIds(new Set(userMemberships.map((m: { groupId: string }) => m.groupId)))
     }
   }, [userMemberships])
 
   useEffect(() => {
     if (userRoles) {
-      setSelectedRoleIds(new Set(userRoles.map((r) => r.roleId)))
+      setSelectedRoleIds(new Set(userRoles.map((r: { roleId: string }) => r.roleId)))
     }
   }, [userRoles])
 
@@ -89,8 +89,8 @@ function RouteComponent() {
 
     const roleIds = new Set<string>()
     for (const groupId of selectedGroupIds) {
-      const assignments = groupRoles.filter((gr) => gr.groupId === groupId)
-      assignments.forEach((a) => roleIds.add(a.roleId))
+      const assignments = groupRoles.filter((gr: { groupId: string }) => gr.groupId === groupId)
+      assignments.forEach((a: { roleId: string }) => roleIds.add(a.roleId))
     }
 
     return roleIds
@@ -231,18 +231,18 @@ function RouteComponent() {
                       </div>
                     ) : (
                       <div className="divide-y rounded-lg border">
-                        {groups.map((group) => {
+                        {groups.map((group: { _id: string; name: string; description: string; isActive: boolean }) => {
                           const isChecked = selectedGroupIds.has(group._id)
                           const groupRoleNames =
                             groupRoles
-                              ?.filter((gr) => gr.groupId === group._id)
-                              .map((gr) => {
+                              ?.filter((gr: { groupId: string }) => gr.groupId === group._id)
+                              .map((gr: { groupId: string; roleId: string }) => {
                                 const role = roles?.find(
-                                  (r) => r._id === gr.roleId,
+                                  (r: { _id: string }) => r._id === gr.roleId,
                                 )
                                 return role?.name
                               })
-                              .filter(Boolean) || []
+                              .filter((name): name is string => Boolean(name)) || []
 
                           return (
                             <label
@@ -287,7 +287,7 @@ function RouteComponent() {
                                 </p>
                                 {groupRoleNames.length > 0 && (
                                   <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {groupRoleNames.map((roleName) => (
+                                    {groupRoleNames.map((roleName: string) => (
                                       <Badge
                                         key={roleName}
                                         variant="outline"
@@ -330,7 +330,7 @@ function RouteComponent() {
                       </div>
                     ) : (
                       <div className="divide-y rounded-lg border">
-                        {roles.map((role) => {
+                        {roles.map((role: { _id: string; name: string; description: string; isActive: boolean; scopes: string[] }) => {
                           const grantedViaGroup = rolesViaGroups.has(role._id)
                           const isChecked = selectedRoleIds.has(role._id)
 
@@ -383,7 +383,7 @@ function RouteComponent() {
                                 </p>
                                 {role.scopes.length > 0 && (
                                   <div className="flex flex-wrap gap-1.5 pt-1">
-                                    {role.scopes.map((scope) => (
+                                    {role.scopes.map((scope: string) => (
                                       <Badge
                                         key={scope}
                                         variant="outline"
@@ -433,8 +433,8 @@ function RouteComponent() {
                         Via Groups
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {Array.from(rolesViaGroups).map((roleId) => {
-                          const role = roles.find((r) => r._id === roleId)
+                        {Array.from(rolesViaGroups).map((roleId: string) => {
+                          const role = roles.find((r: { _id: string }) => r._id === roleId)
                           return role ? (
                             <Badge
                               key={roleId}
@@ -454,8 +454,8 @@ function RouteComponent() {
                         Direct
                       </p>
                       <div className="flex flex-wrap gap-1.5">
-                        {Array.from(selectedRoleIds).map((roleId) => {
-                          const role = roles.find((r) => r._id === roleId)
+                        {Array.from(selectedRoleIds).map((roleId: string) => {
+                          const role = roles.find((r: { _id: string }) => r._id === roleId)
                           return role ? (
                             <Badge
                               key={roleId}

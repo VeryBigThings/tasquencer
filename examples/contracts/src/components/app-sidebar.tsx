@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Search, Shield, Activity } from "lucide-react";
+import { Shield, FileText } from "lucide-react";
 
 import { NavMain } from "@/components/nav-main";
 import { NavUser } from "@/components/nav-user";
@@ -18,32 +18,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain
           items={[
             {
-              title: "ER Patient Journey",
-              icon: Activity,
+              title: "Contracts",
+              icon: FileText,
               isActive: () => true,
               items: [
                 {
-                  title: "All Patients",
-                  renderLink: () => <Link to="/er">All Patients</Link>,
+                  title: "All Agreements",
+                  renderLink: () => <Link to="/contracts">All Agreements</Link>,
                 },
                 {
-                  title: "New Patient",
-                  renderLink: () => <Link to="/er/new">New Patient</Link>,
+                  title: "Policies",
+                  renderLink: () => <Link to="/contracts/policies">Policies</Link>,
                 },
                 {
                   title: "Work Queue",
-                  renderLink: () => <Link to="/er/queue">Work Queue</Link>,
-                },
-              ],
-            },
-            {
-              title: "Audit",
-              icon: Search,
-              isActive: () => true,
-              items: [
-                {
-                  title: "Traces",
-                  renderLink: () => <Link to="/audit">Traces</Link>,
+                  renderLink: () => <Link to="/contracts/queue">Work Queue</Link>,
                 },
               ],
             },

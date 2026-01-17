@@ -7,6 +7,7 @@ import {
   listActivePolicyRules,
 } from '../db'
 import invariant from 'tiny-invariant'
+import { initializeContractsWorkItemAuth } from './helpersAuth'
 
 /**
  * REASONING FOR THIS WORK ITEM:
@@ -95,8 +96,21 @@ export const runReviewTask = Builder.task(runReviewWorkItem).withActivities({
     )
     invariant(latestVersion, 'NO_VERSION_UPLOADED')
 
-    // Initialize work item (no payload needed)
-    await workItem.initialize()
+    // Initialize work item
+    const workItemId = await workItem.initialize()
+
+    // Initialize work item metadata with authorization
+    // No scope required - this is an automatic system task
+    await initializeContractsWorkItemAuth(mutationCtx, workItemId, {
+      scope: 'contracts:admin:write', // System task, but needs a scope for metadata
+      agreementId: agreement._id,
+      payload: {
+        type: 'runReview',
+        taskName: `Review Agreement: ${agreement.title}`,
+        priority: 'routine',
+        versionId: latestVersion._id,
+      },
+    })
     // Work item's onInitialized will auto-start
     // Work item's onStarted will schedule LLM review
   },

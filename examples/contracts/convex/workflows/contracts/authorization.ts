@@ -1,18 +1,10 @@
 /**
  * Contracts workflow role and group constants
+ * Re-exported from authSetup for convenience
  */
+import { CONTRACTS_ROLES, CONTRACTS_GROUPS } from './authSetup'
 
-export const CONTRACTS_ROLES = {
-  ADMIN: 'contracts_admin',
-  REVIEWER: 'contracts_reviewer',
-  VIEWER: 'contracts_viewer',
-} as const
-
-export const CONTRACTS_GROUPS = {
-  ALL_STAFF: 'contracts_all_staff',
-  ADMIN_TEAM: 'contracts_admin_team',
-  REVIEW_TEAM: 'contracts_review_team',
-} as const
+export { CONTRACTS_ROLES, CONTRACTS_GROUPS }
 
 export type ContractsRole =
   (typeof CONTRACTS_ROLES)[keyof typeof CONTRACTS_ROLES]

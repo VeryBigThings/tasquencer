@@ -8,8 +8,12 @@
  * @module
  */
 
+import type * as admin_audit from "../admin/audit.js";
+import type * as admin_authorization from "../admin/authorization.js";
 import type * as auth from "../auth.js";
 import type * as authorization from "../authorization.js";
+import type * as http from "../http.js";
+import type * as scaffold from "../scaffold.js";
 import type * as tasquencer from "../tasquencer.js";
 import type * as workflows_contracts_actions from "../workflows/contracts/actions.js";
 import type * as workflows_contracts_api_agreements from "../workflows/contracts/api/agreements.js";
@@ -42,8 +46,12 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "admin/audit": typeof admin_audit;
+  "admin/authorization": typeof admin_authorization;
   auth: typeof auth;
   authorization: typeof authorization;
+  http: typeof http;
+  scaffold: typeof scaffold;
   tasquencer: typeof tasquencer;
   "workflows/contracts/actions": typeof workflows_contracts_actions;
   "workflows/contracts/api/agreements": typeof workflows_contracts_api_agreements;
