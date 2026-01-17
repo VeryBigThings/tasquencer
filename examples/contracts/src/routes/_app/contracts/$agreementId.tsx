@@ -8,6 +8,7 @@ import { STATUS_BADGE_VARIANTS, STATUS_LABELS, AGREEMENT_TYPE_LABELS } from '@/f
 import { Textarea } from '@repo/ui/components/textarea'
 import { ArrowLeft, FileText } from 'lucide-react'
 import type { Id } from '@/convex/_generated/dataModel'
+import { api } from '@/convex/_generated/api'
 
 export const Route = createFileRoute('/_app/contracts/$agreementId')({
   component: AgreementDetailPage,
@@ -15,6 +16,21 @@ export const Route = createFileRoute('/_app/contracts/$agreementId')({
     parse: ({ agreementId }) => ({
       agreementId: agreementId as Id<'agreements'>,
     }),
+  },
+  loader: async ({ context }) => {
+    // Fetch workflow structure for visualization
+    const workflowStructure = await context.convexClient.query(
+      api.workflows.metadata.getWorkflowStructure,
+      { workflow: { name: 'contractAgreement', version: 'v1' } },
+    )
+
+    return {
+      crumb: 'Agreement Details',
+      headerRight: {
+        type: 'workflowStructure',
+        data: workflowStructure,
+      },
+    }
   },
 })
 

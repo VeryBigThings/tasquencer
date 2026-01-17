@@ -38,6 +38,7 @@ import type * as workflows_contracts_llm_prompts from "../workflows/contracts/ll
 import type * as workflows_contracts_scopes from "../workflows/contracts/scopes.js";
 import type * as workflows_contracts_workItems_helpers from "../workflows/contracts/workItems/helpers.js";
 import type * as workflows_contracts_workItems_helpersAuth from "../workflows/contracts/workItems/helpersAuth.js";
+import type * as workflows_metadata from "../workflows/metadata.js";
 
 import type {
   ApiFromModules,
@@ -76,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   "workflows/contracts/scopes": typeof workflows_contracts_scopes;
   "workflows/contracts/workItems/helpers": typeof workflows_contracts_workItems_helpers;
   "workflows/contracts/workItems/helpersAuth": typeof workflows_contracts_workItems_helpersAuth;
+  "workflows/metadata": typeof workflows_metadata;
 }>;
 
 /**
