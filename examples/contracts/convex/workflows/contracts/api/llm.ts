@@ -151,18 +151,24 @@ export const storeReviewProposals = internalMutation({
     ),
   },
   handler: async (ctx, args) => {
+    console.log('[storeReviewProposals] Storing proposals, count:', args.proposals.length)
+    console.log('[storeReviewProposals] For versionId:', args.versionId)
+
     const version = await ctx.db.get(args.versionId)
     if (!version) {
       throw new Error('Version not found')
     }
+
+    console.log('[storeReviewProposals] Version found, agreementId:', version.agreementId)
 
     // Store each proposal as separate record
     // REASONING: Separate records allow:
     // - Individual status tracking (accept/reject per proposal)
     // - Better querying (find pending proposals)
     // - Audit trail (when was each proposal reviewed)
+    const proposalIds: string[] = []
     for (const proposal of args.proposals) {
-      await insertReviewProposal(ctx.db, {
+      const proposalId = await insertReviewProposal(ctx.db, {
         agreementId: version.agreementId,
         versionId: args.versionId,
         workItemId: args.workItemId,
@@ -174,7 +180,10 @@ export const storeReviewProposals = internalMutation({
         status: 'pending',
         createdAt: Date.now(),
       })
+      proposalIds.push(proposalId)
     }
+
+    console.log('[storeReviewProposals] Stored proposals:', proposalIds.length, 'IDs:', proposalIds)
 
     // Complete the runReview work item
     // REASONING: This is the runReview system work item that triggered LLM

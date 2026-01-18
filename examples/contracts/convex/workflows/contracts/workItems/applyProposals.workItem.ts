@@ -67,33 +67,51 @@ export const applyProposalsWorkItem = Builder.workItem('applyProposals').withAct
 // Create the task with initialization
 export const applyProposalsTask = Builder.task(applyProposalsWorkItem).withActivities({
   onEnabled: async ({ workItem, mutationCtx, parent }) => {
-    // Get agreement from parent workflow
-    const agreement = await getAgreementByWorkflowId(
-      mutationCtx.db,
-      parent.workflow.id,
-    )
-    invariant(agreement, 'AGREEMENT_NOT_FOUND')
+    try {
+      console.log('[applyProposals] Task enabled, initializing...')
 
-    // Get latest version (should have proposals)
-    const latestVersion = await getLatestVersionForAgreement(
-      mutationCtx.db,
-      agreement._id,
-    )
-    invariant(latestVersion, 'NO_VERSION_FOUND')
+      // Get agreement from parent workflow
+      const agreement = await getAgreementByWorkflowId(
+        mutationCtx.db,
+        parent.workflow.id,
+      )
+      invariant(agreement, 'AGREEMENT_NOT_FOUND')
 
-    // Initialize work item
-    const workItemId = await workItem.initialize()
+      console.log('[applyProposals] Agreement found:', agreement._id, agreement.title)
 
-    // Initialize work item metadata with authorization
-    await initializeContractsWorkItemAuth(mutationCtx, workItemId, {
-      scope: 'contracts:review:write',
-      agreementId: agreement._id,
-      payload: {
-        type: 'applyProposals',
-        taskName: 'Apply Review Proposals',
-        priority: 'urgent',
-        versionId: latestVersion._id,
-      },
-    })
+      // Get latest version (should have proposals)
+      const latestVersion = await getLatestVersionForAgreement(
+        mutationCtx.db,
+        agreement._id,
+      )
+      invariant(latestVersion, 'NO_VERSION_FOUND')
+
+      console.log('[applyProposals] Latest version found:', latestVersion._id, 'v' + latestVersion.versionNumber)
+
+      // Initialize work item
+      const workItemId = await workItem.initialize()
+      console.log('[applyProposals] Work item initialized:', workItemId)
+
+      // Initialize work item metadata with authorization
+      await initializeContractsWorkItemAuth(mutationCtx, workItemId, {
+        scope: 'contracts:review:write',
+        agreementId: agreement._id,
+        payload: {
+          type: 'applyProposals',
+          taskName: 'Apply Review Proposals',
+          priority: 'urgent',
+          versionId: latestVersion._id,
+        },
+      })
+
+      console.log('[applyProposals] Metadata initialized successfully with versionId:', latestVersion._id)
+    } catch (error) {
+      console.error('[applyProposals] ERROR in onEnabled:', error)
+      console.error('[applyProposals] Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      })
+      throw error
+    }
   },
 })

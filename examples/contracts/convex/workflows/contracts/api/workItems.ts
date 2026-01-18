@@ -129,19 +129,27 @@ export const getWorkItemMetadata = query({
   handler: async (ctx, args) => {
     await assertUserHasScope(ctx, 'contracts:staff')
 
+    console.log('[getWorkItemMetadata] Fetching metadata for work item:', args.workItemId)
+
     const metadata = await ContractsWorkItemHelpers.getWorkItemMetadata(
       ctx.db,
       args.workItemId,
     )
 
     if (!metadata) {
+      console.log('[getWorkItemMetadata] No metadata found for work item:', args.workItemId)
       return null
     }
 
+    console.log('[getWorkItemMetadata] Metadata found, payload:', metadata.payload)
+
     const workItem = await ctx.db.get(args.workItemId)
     if (!workItem) {
+      console.log('[getWorkItemMetadata] Work item not found:', args.workItemId)
       return null
     }
+
+    console.log('[getWorkItemMetadata] Work item state:', workItem.state)
 
     const agreement = await getAgreementById(ctx.db, metadata.aggregateTableId)
 
@@ -151,6 +159,7 @@ export const getWorkItemMetadata = query({
       taskName: metadata.payload.taskName,
       priority: metadata.payload.priority,
       claim: metadata.claim,
+      payload: metadata.payload, // Return full payload so tasks can access type-specific fields
       agreement: agreement
         ? {
             _id: agreement._id,
