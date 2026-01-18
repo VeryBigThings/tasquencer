@@ -1,4 +1,5 @@
 import { AppSidebar } from '@/components/app-sidebar'
+import { AIAgentSidebar } from '@/components/ai-agent-sidebar'
 import {
   BreadcrumbItem,
   BreadcrumbList,
@@ -29,7 +30,8 @@ import {
   redirect,
   useMatches,
 } from '@tanstack/react-router'
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
+import { Bot } from 'lucide-react'
 
 export const Route = createFileRoute('/_app')({
   component: RouteComponent,
@@ -129,6 +131,8 @@ function HeaderRight() {
 }
 
 function RouteComponent() {
+  const [showAgent, setShowAgent] = useState(false)
+
   return (
     <SidebarProvider>
       <AppSidebar />
@@ -142,10 +146,28 @@ function RouteComponent() {
             />
             <HeaderBreadcrumbs />
           </div>
-          <HeaderRight />
+          <div className="flex items-center gap-2 px-4">
+            <HeaderRight />
+            <Button
+              variant={showAgent ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setShowAgent(!showAgent)}
+              className="gap-2"
+            >
+              <Bot className="w-4 h-4" />
+              {showAgent ? 'Hide AI' : 'AI Assistant'}
+            </Button>
+          </div>
         </header>
-        <div className="flex flex-1 flex-col min-h-0 overflow-auto">
-          <Outlet />
+        <div className="flex flex-1 min-h-0">
+          <div className={`flex-1 overflow-auto ${showAgent ? 'mr-96' : ''}`}>
+            <Outlet />
+          </div>
+          {showAgent && (
+            <div className="w-96 border-l">
+              <AIAgentSidebar />
+            </div>
+          )}
         </div>
       </SidebarInset>
     </SidebarProvider>

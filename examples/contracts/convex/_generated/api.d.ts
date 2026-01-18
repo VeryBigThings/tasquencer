@@ -16,6 +16,7 @@ import type * as http from "../http.js";
 import type * as scaffold from "../scaffold.js";
 import type * as tasquencer from "../tasquencer.js";
 import type * as workflows_contracts_actions from "../workflows/contracts/actions.js";
+import type * as workflows_contracts_agent from "../workflows/contracts/agent.js";
 import type * as workflows_contracts_api_agreements from "../workflows/contracts/api/agreements.js";
 import type * as workflows_contracts_api_llm from "../workflows/contracts/api/llm.js";
 import type * as workflows_contracts_api_policies from "../workflows/contracts/api/policies.js";
@@ -55,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   scaffold: typeof scaffold;
   tasquencer: typeof tasquencer;
   "workflows/contracts/actions": typeof workflows_contracts_actions;
+  "workflows/contracts/agent": typeof workflows_contracts_agent;
   "workflows/contracts/api/agreements": typeof workflows_contracts_api_agreements;
   "workflows/contracts/api/llm": typeof workflows_contracts_api_llm;
   "workflows/contracts/api/policies": typeof workflows_contracts_api_policies;

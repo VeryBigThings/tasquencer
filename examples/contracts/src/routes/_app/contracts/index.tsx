@@ -60,7 +60,7 @@ function AgreementsList() {
   const filteredAgreements =
     statusFilter === 'all'
       ? allAgreements
-      : allAgreements.filter((a) => a.status === statusFilter)
+      : allAgreements.filter((a: any) => a.status === statusFilter)
 
   return (
     <Card>
@@ -103,16 +103,16 @@ function AgreementsList() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAgreements.map((agreement) => (
+              {filteredAgreements.map((agreement: any) => (
                 <TableRow key={agreement._id}>
                   <TableCell className="font-medium">{agreement.title}</TableCell>
                   <TableCell>{agreement.clientName}</TableCell>
                   <TableCell>
-                    {AGREEMENT_TYPE_LABELS[agreement.agreementType]}
+                    {AGREEMENT_TYPE_LABELS[agreement.agreementType as keyof typeof AGREEMENT_TYPE_LABELS]}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_BADGE_VARIANTS[agreement.status]}>
-                      {STATUS_LABELS[agreement.status]}
+                    <Badge variant={STATUS_BADGE_VARIANTS[agreement.status as keyof typeof STATUS_BADGE_VARIANTS]}>
+                      {STATUS_LABELS[agreement.status as keyof typeof STATUS_LABELS]}
                     </Badge>
                   </TableCell>
                   <TableCell>

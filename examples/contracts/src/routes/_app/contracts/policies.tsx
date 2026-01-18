@@ -83,7 +83,7 @@ function PolicyRulesSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {policies.map((policy) => (
+              {policies.map((policy: any) => (
                 <TableRow key={policy._id}>
                   <TableCell className="font-medium">{policy.title}</TableCell>
                   <TableCell>{policy.category || '-'}</TableCell>
@@ -335,7 +335,7 @@ function ExampleAgreementsSection() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {examples.map((example) => (
+              {examples.map((example: any) => (
                 <TableRow key={example._id}>
                   <TableCell className="font-medium">{example.title}</TableCell>
                   <TableCell>{example.category || '-'}</TableCell>

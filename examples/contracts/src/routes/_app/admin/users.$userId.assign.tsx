@@ -242,7 +242,7 @@ function RouteComponent() {
                                 )
                                 return role?.name
                               })
-                              .filter((name): name is string => Boolean(name)) || []
+                              .filter((name: any): name is string => Boolean(name)) || []
 
                           return (
                             <label

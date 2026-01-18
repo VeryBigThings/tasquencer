@@ -224,7 +224,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       )
 
       const workItem = queue.find(
-        (item) =>
+        (item: any) =>
           item.agreement?._id === (args as any).agreementId &&
           item.taskName.toLowerCase().includes('setup'),
       )
@@ -305,7 +305,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       )
 
       const workItem = queue.find(
-        (item) =>
+        (item: any) =>
           item.agreement?._id === (args as any).agreementId &&
           item.taskName.toLowerCase().includes('upload'),
       )
@@ -386,7 +386,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       const taskArgs = args as any
       const workItem = queue.find(
-        (item) =>
+        (item: any) =>
           item.agreement?._id === taskArgs.agreementId &&
           item.taskName.toLowerCase().includes('apply'),
       )

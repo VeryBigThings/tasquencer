@@ -62,7 +62,7 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
 
   const { agreement, versions, taskStates } = contractData
 
-  const currentVersion = versions.find((v) => v._id === agreement.currentVersionId) ?? versions[0]
+  const currentVersion = versions.find((v: any) => v._id === agreement.currentVersionId) ?? versions[0]
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -76,11 +76,11 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
                 <CardTitle className="text-2xl">{agreement.title}</CardTitle>
                 <p className="text-muted-foreground mt-1">
                   {agreement.clientName} •{' '}
-                  {AGREEMENT_TYPE_LABELS[agreement.agreementType]}
+                  {AGREEMENT_TYPE_LABELS[agreement.agreementType as keyof typeof AGREEMENT_TYPE_LABELS]}
                 </p>
               </div>
-              <Badge variant={STATUS_BADGE_VARIANTS[agreement.status]}>
-                {STATUS_LABELS[agreement.status]}
+              <Badge variant={STATUS_BADGE_VARIANTS[agreement.status as keyof typeof STATUS_BADGE_VARIANTS]}>
+                {STATUS_LABELS[agreement.status as keyof typeof STATUS_LABELS]}
               </Badge>
             </div>
           </CardHeader>
@@ -119,7 +119,7 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
             <CardTitle className="text-lg">Workflow Progress</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            {Object.entries(taskStates).map(([taskName, state]) => (
+            {Object.entries(taskStates).map(([taskName, state]: [string, any]) => (
               <div key={taskName} className="flex items-center justify-between">
                 <span className="text-sm">{taskName}</span>
                 <Badge
@@ -150,7 +150,7 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
               <p className="text-sm text-muted-foreground">No versions yet</p>
             ) : (
               <div className="space-y-3">
-                {versions.map((version) => (
+                {versions.map((version: any) => (
                   <div
                     key={version._id}
                     className={`p-3 rounded border ${
