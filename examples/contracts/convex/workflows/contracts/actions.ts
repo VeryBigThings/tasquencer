@@ -101,6 +101,8 @@ export const reviewClientDraft = internalAction({
   },
   handler: async (ctx, args) => {
     console.log('[reviewClientDraft] Starting LLM review for version:', args.versionId)
+    console.log('[reviewClientDraft] Client draft text length:', args.clientDraftText.length)
+    console.log('[reviewClientDraft] Policies for review:', args.policyTexts.length)
 
     try {
       // Get language model (uses configured provider from env)
@@ -113,6 +115,8 @@ export const reviewClientDraft = internalAction({
         policyTexts: args.policyTexts,
       })
 
+      console.log('[reviewClientDraft] Calling LLM for review...')
+
       // Generate review response
       // NOTE: Using plain text generation and JSON parsing
       // REASONING: AI SDK Output.object() requires newer version
@@ -123,10 +127,27 @@ export const reviewClientDraft = internalAction({
         prompt: userPrompt,
       })
 
+      console.log('[reviewClientDraft] LLM response received, length:', result.text.length)
+
       // Parse JSON response into structured proposals
       // REASONING: LLM returns JSON string, we validate with Zod schema
-      const parsedResponse = JSON.parse(result.text)
+      console.log('[reviewClientDraft] Parsing JSON response...')
+
+      // Strip markdown code fences if present (LLMs often wrap JSON in ```json ... ```)
+      let jsonText = result.text.trim()
+      if (jsonText.startsWith('```')) {
+        // Remove opening fence (```json or ```)
+        jsonText = jsonText.replace(/^```[a-z]*\n/, '')
+        // Remove closing fence
+        jsonText = jsonText.replace(/\n```$/, '')
+      }
+
+      console.log('[reviewClientDraft] Cleaned JSON text, length:', jsonText.length)
+
+      const parsedResponse = JSON.parse(jsonText)
       const reviewResponse = reviewResponseSchema.parse(parsedResponse)
+
+      console.log('[reviewClientDraft] Validation successful, proposals:', reviewResponse.proposals.length)
 
       // Store proposals via callback mutation
       // REASONING: Actions can't modify DB directly, must call mutations
@@ -138,7 +159,16 @@ export const reviewClientDraft = internalAction({
           proposals: reviewResponse.proposals,
         },
       )
+
+      console.log('[reviewClientDraft] ✓ Review complete and proposals stored')
     } catch (error) {
+      console.error('[reviewClientDraft] ERROR:', error)
+      console.error('[reviewClientDraft] Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        name: error instanceof Error ? error.name : undefined,
+      })
+
       // Handle error and fail work item via callback mutation
       // REASONING: Handles both LLM errors and parsing errors
       await ctx.runMutation(

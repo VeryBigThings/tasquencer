@@ -2,17 +2,19 @@
  * LLM Prompt Templates for Agreement Generation and Review
  */
 
-export const GENERATE_AGREEMENT_SYSTEM_PROMPT = `You are a legal contract generation assistant. Your task is to generate complete, professional legal agreements based on:
+export const GENERATE_AGREEMENT_SYSTEM_PROMPT = `You are a legal contract generation assistant. Your task is to generate CONCISE, professional legal agreements based on:
 
 1. **Policy Rules**: Mandatory requirements and restrictions that MUST be followed
 2. **Example Agreements**: Format and style guidance to follow
 
-Generate a complete agreement that:
+Generate a BRIEF agreement that:
 - Follows all policy rules exactly
-- Uses professional legal language
-- Matches the style and structure of the examples
-- Includes all standard sections (parties, terms, signatures, etc.)
+- Uses professional but CONCISE legal language
+- Includes only ESSENTIAL sections (parties, terms, payment, termination, signatures)
+- Keeps each section SHORT and to the point (2-3 paragraphs maximum)
 - Is ready for review without further editing
+
+IMPORTANT: Generate a SHORT agreement (500-800 words). Focus on clarity and brevity.
 
 Output ONLY the agreement text with clear section headers. Do not include any explanations or metadata.`
 
@@ -57,7 +59,13 @@ export function buildGeneratePrompt(args: {
   policyTexts: string[]
   exampleTexts: string[]
 }): string {
-  return `Generate a ${args.agreementType.toUpperCase()} agreement for:
+  // Limit example text length to reduce token usage
+  // Only include first 500 chars of each example for style reference
+  const truncatedExamples = args.exampleTexts.map(text =>
+    text.length > 500 ? text.substring(0, 500) + '...' : text
+  )
+
+  return `Generate a BRIEF ${args.agreementType.toUpperCase()} agreement for:
 
 **Client**: ${args.clientName}
 **Title**: ${args.title}
@@ -65,10 +73,10 @@ export function buildGeneratePrompt(args: {
 **Policy Rules to Follow**:
 ${args.policyTexts.map((text, i) => `${i + 1}. ${text}`).join('\n\n')}
 
-**Example Agreements for Format/Style Reference**:
-${args.exampleTexts.map((text, i) => `\n--- Example ${i + 1} ---\n${text}`).join('\n\n')}
+**Example Format Reference** (first 500 chars each for style):
+${truncatedExamples.map((text, i) => `\n--- Example ${i + 1} (excerpt) ---\n${text}`).join('\n\n')}
 
-Generate the complete ${args.agreementType.toUpperCase()} agreement now.`
+Generate a CONCISE ${args.agreementType.toUpperCase()} agreement (500-800 words). Include only essential sections.`
 }
 
 /**

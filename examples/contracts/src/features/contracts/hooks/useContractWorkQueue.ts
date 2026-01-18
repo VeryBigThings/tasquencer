@@ -36,5 +36,5 @@ export function useMyClaimedTasks() {
 
   const { data } = useSuspenseQuery(claimedQuery)
 
-  return data
+  return data ?? []
 }

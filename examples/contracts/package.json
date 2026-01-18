@@ -18,7 +18,8 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:coverage": "vitest run --coverage --coverage.reporter=text",
     "typecheck": "tsc --noEmit",
-    "scaffold": "tsx cli/scaffold/index.ts"
+    "scaffold": "tsx cli/scaffold/index.ts",
+    "mcp:contracts": "tsx src/mcp/contracts-work-items.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.15",
@@ -30,6 +31,7 @@
     "@convex-dev/react-query": "^0.0.0-alpha.11",
     "@convex-dev/workpool": "^0.2.18",
     "@hookform/resolvers": "^5.2.1",
+    "@modelcontextprotocol/sdk": "^1.25.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.7",

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Briefcase, FileText } from 'lucide-react'
 import { Badge } from '@repo/ui/components/badge'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@repo/ui/components/tabs'
 import type { Id } from '@/convex/_generated/dataModel'
 import {
   WorkQueueTablePresenter,
@@ -8,7 +9,7 @@ import {
   type WorkQueueSection,
 } from '@/features/work-queue/components/work-queue-table-presenter'
 import { WorkQueuePageShell } from '@/features/work-queue/components/work-queue-page-shell'
-import { useContractWorkQueue } from '../hooks/useContractWorkQueue'
+import { useContractWorkQueue, useMyClaimedTasks } from '../hooks/useContractWorkQueue'
 
 type WorkQueueTask = {
   workItemId: Id<'tasquencerWorkItems'>
@@ -66,7 +67,8 @@ export function ContractsWorkQueuePage() {
 }
 
 function ContractsWorkQueueContent() {
-  const tasks = useContractWorkQueue()
+  const availableTasks = useContractWorkQueue()
+  const myTasks = useMyClaimedTasks()
 
   const columns: WorkQueueColumn<WorkQueueTask>[] = useMemo(
     () => [
@@ -105,37 +107,72 @@ function ContractsWorkQueueContent() {
     [],
   )
 
-  const sections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
-    if (tasks.length === 0) {
+  const availableSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
+    if (availableTasks.length === 0) {
       return []
     }
+    return [{ key: 'all', items: availableTasks }]
+  }, [availableTasks])
 
-    return [
-      {
-        key: 'all',
-        items: tasks,
-      },
-    ]
-  }, [tasks])
+  const myTasksSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
+    if (myTasks.length === 0) {
+      return []
+    }
+    return [{ key: 'all', items: myTasks }]
+  }, [myTasks])
 
   return (
-    <WorkQueueTablePresenter
-      sections={sections}
-      columns={columns}
-      getRowKey={(task) => task.workItemId}
-      actions={{
-        view: {
-          resolve: resolveTaskRoute,
-          label: 'View Task',
-        },
-      }}
-      renderEmpty={
-        <div className="text-center py-12 text-muted-foreground">
-          <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
-          <p>No pending tasks in the work queue</p>
-          <p className="text-sm mt-2">Tasks will appear here when they need your attention</p>
-        </div>
-      }
-    />
+    <Tabs defaultValue="available" className="mt-6">
+      <TabsList>
+        <TabsTrigger value="available">
+          Available Tasks ({availableTasks.length})
+        </TabsTrigger>
+        <TabsTrigger value="my-tasks">
+          My Active Tasks ({myTasks.length})
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="available" className="mt-4">
+        <WorkQueueTablePresenter
+          sections={availableSections}
+          columns={columns}
+          getRowKey={(task) => task.workItemId}
+          actions={{
+            view: {
+              resolve: resolveTaskRoute,
+              label: 'View Task',
+            },
+          }}
+          renderEmpty={
+            <div className="text-center py-12 text-muted-foreground">
+              <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>No pending tasks in the work queue</p>
+              <p className="text-sm mt-2">Tasks will appear here when they need your attention</p>
+            </div>
+          }
+        />
+      </TabsContent>
+
+      <TabsContent value="my-tasks" className="mt-4">
+        <WorkQueueTablePresenter
+          sections={myTasksSections}
+          columns={columns}
+          getRowKey={(task) => task.workItemId}
+          actions={{
+            view: {
+              resolve: resolveTaskRoute,
+              label: 'Continue Task',
+            },
+          }}
+          renderEmpty={
+            <div className="text-center py-12 text-muted-foreground">
+              <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>No active tasks</p>
+              <p className="text-sm mt-2">Claim a task from the Available Tasks tab to start working</p>
+            </div>
+          }
+        />
+      </TabsContent>
+    </Tabs>
   )
 }
