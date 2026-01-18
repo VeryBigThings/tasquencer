@@ -160,11 +160,11 @@ function RouteComponent() {
           </div>
         </header>
         <div className="flex flex-1 min-h-0">
-          <div className={`flex-1 overflow-auto ${showAgent ? 'mr-96' : ''}`}>
+          <div className="flex-1 overflow-auto">
             <Outlet />
           </div>
           {showAgent && (
-            <div className="w-96 border-l">
+            <div className="w-96 flex-shrink-0">
               <AIAgentSidebar />
             </div>
           )}

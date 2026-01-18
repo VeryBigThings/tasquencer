@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useQuery, useAction } from 'convex/react'
+import { useQuery, useAction, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Button } from '@repo/ui/components/button'
 import { Textarea } from '@repo/ui/components/textarea'
@@ -8,11 +8,10 @@ import { Bot, Send, Loader2, Sparkles } from 'lucide-react'
 export function AIAgentSidebar() {
   const [threadId, setThreadId] = useState<string | null>(null)
   const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const createThread = useAction(api.workflows.contracts.agent.createAgentThread)
-  const sendMessage = useAction(api.workflows.contracts.agent.sendMessageToAgent)
+  const sendMessage = useMutation(api.workflows.contracts.agent.sendMessageToAgent)
 
   // Query messages for the thread
   const messages = useQuery(
@@ -35,18 +34,17 @@ export function AIAgentSidebar() {
   }
 
   const handleSend = async () => {
-    if (!input.trim() || !threadId || loading) return
+    if (!input.trim() || !threadId) return
 
     const userMessage = input
     setInput('')
-    setLoading(true)
 
     try {
+      // Send message (mutation) - this saves message and schedules agent response
+      // Agent response will appear reactively via the messages query
       await sendMessage({ threadId, prompt: userMessage })
     } catch (error) {
       console.error('Failed to send message:', error)
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -78,44 +76,64 @@ export function AIAgentSidebar() {
           </div>
         ) : (
           <div className="space-y-4">
-            {messages && Array.isArray(messages) && messages.map((msg: any) => (
-              <div
-                key={msg._id}
-                className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
+            {messages && Array.isArray(messages) && messages.map((msg: any) => {
+              const messageObj = msg.message || msg
+              const isUser = messageObj.role === 'user'
+              const isTool = messageObj.role === 'tool'
+
+              // Skip tool messages - they're internal, not for display
+              if (isTool) return null
+
+              // Get content - handle both string and array content
+              let content = ''
+              const rawContent = messageObj.content || msg.text || ''
+
+              if (typeof rawContent === 'string') {
+                content = rawContent
+              } else if (Array.isArray(rawContent)) {
+                // Content is array of parts, extract text parts only
+                content = rawContent
+                  .filter((part: any) => part.type === 'text')
+                  .map((part: any) => part.text)
+                  .join('\n')
+              }
+
+              // Skip empty messages
+              if (!content || content.trim() === '') return null
+
+              return (
                 <div
-                  className={`max-w-[85%] rounded-lg p-3 ${
-                    msg.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted'
-                  }`}
+                  key={msg._id}
+                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                 >
-                  {msg.role === 'assistant' && (
-                    <div className="flex items-center gap-2 mb-2">
-                      <Bot className="w-4 h-4 text-primary" />
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Assistant
-                      </span>
+                  <div
+                    className={`max-w-[85%] rounded-lg p-3 ${
+                      isUser
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-gray-100 dark:bg-gray-800'
+                    }`}
+                  >
+                    {!isUser && (
+                      <div className="flex items-center gap-2 mb-2">
+                        <Bot className="w-4 h-4 text-primary" />
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Assistant
+                        </span>
+                      </div>
+                    )}
+                    <div className="text-sm whitespace-pre-wrap break-words">
+                      {content}
                     </div>
-                  )}
-                  <div className="text-sm whitespace-pre-wrap break-words">
-                    {msg.content || msg.text}
                   </div>
-                  {msg.toolCalls && msg.toolCalls.length > 0 && (
-                    <div className="mt-2 pt-2 border-t border-border/50">
-                      <p className="text-xs text-muted-foreground">
-                        Used tools: {msg.toolCalls.map((t: any) => t.toolName).join(', ')}
-                      </p>
-                    </div>
-                  )}
                 </div>
-              </div>
-            ))}
-            {loading && (
+              )
+            })}
+            {/* Agent is processing if the last message is from user */}
+            {messages && messages.length > 0 && messages[messages.length - 1]?.message?.role === 'user' && (
               <div className="flex justify-start">
                 <div className="bg-muted rounded-lg p-3 flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                  <span className="text-sm text-muted-foreground">Thinking...</span>
+                  <span className="text-sm text-muted-foreground">Agent is thinking...</span>
                 </div>
               </div>
             )}
@@ -139,19 +157,14 @@ export function AIAgentSidebar() {
               placeholder="Ask me about contracts..."
               className="resize-none min-h-[60px]"
               rows={2}
-              disabled={loading}
             />
             <Button
               onClick={handleSend}
-              disabled={loading || !input.trim()}
+              disabled={!input.trim()}
               size="icon"
               className="h-[60px]"
             >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
+              <Send className="w-4 h-4" />
             </Button>
           </div>
           <p className="text-xs text-muted-foreground mt-2">
