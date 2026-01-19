@@ -217,55 +217,69 @@ function ApplyProposalsForm({ workItemId }: { workItemId: Id<'tasquencerWorkItem
                               : 'border-border'
                         }`}
                       >
-                        <div className="flex items-start gap-3">
-                          <div className="flex-1 space-y-2">
+                        <div className="space-y-3">
+                          {/* Header with type and section */}
+                          <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <Badge variant="outline">{proposal.type}</Badge>
                               <span className="font-medium">{proposal.section}</span>
                             </div>
-
-                            {proposal.originalText && (
-                              <div className="text-sm">
-                                <div className="font-medium text-muted-foreground">Original:</div>
-                                <div className="bg-muted p-2 rounded mt-1">
-                                  {proposal.originalText}
-                                </div>
-                              </div>
-                            )}
-
-                            {proposal.proposedText && (
-                              <div className="text-sm">
-                                <div className="font-medium text-muted-foreground">Proposed:</div>
-                                <div className="bg-muted p-2 rounded mt-1">
-                                  {proposal.proposedText}
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="text-sm text-muted-foreground">
-                              <span className="font-medium">Rationale:</span> {proposal.rationale}
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant={decision === true ? 'default' : 'outline'}
+                                onClick={() => handleToggle(proposal._id, true)}
+                                className={decision === true ? 'bg-green-600 hover:bg-green-700' : ''}
+                              >
+                                <CheckCircle2 className="w-4 h-4 mr-1" />
+                                Accept
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={decision === false ? 'default' : 'outline'}
+                                onClick={() => handleToggle(proposal._id, false)}
+                                className={decision === false ? 'bg-red-600 hover:bg-red-700' : ''}
+                              >
+                                <XCircle className="w-4 h-4 mr-1" />
+                                Reject
+                              </Button>
                             </div>
                           </div>
 
-                          <div className="flex flex-col gap-2">
-                            <Button
-                              size="sm"
-                              variant={decision === true ? 'default' : 'outline'}
-                              onClick={() => handleToggle(proposal._id, true)}
-                              className={decision === true ? 'bg-green-600 hover:bg-green-700' : ''}
-                            >
-                              <CheckCircle2 className="w-4 h-4 mr-1" />
-                              Accept
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant={decision === false ? 'default' : 'outline'}
-                              onClick={() => handleToggle(proposal._id, false)}
-                              className={decision === false ? 'bg-red-600 hover:bg-red-700' : ''}
-                            >
-                              <XCircle className="w-4 h-4 mr-1" />
-                              Reject
-                            </Button>
+                          {/* Side-by-side comparison */}
+                          {(proposal.originalText || proposal.proposedText) && (
+                            <div className="grid grid-cols-2 gap-4">
+                              <div className="text-sm">
+                                <div className="font-medium text-muted-foreground mb-2">
+                                  Original:
+                                </div>
+                                <div className="bg-red-50 dark:bg-red-950/30 p-3 rounded border border-red-200 dark:border-red-900 min-h-[80px]">
+                                  {proposal.originalText || (
+                                    <span className="text-muted-foreground italic">
+                                      (No original text - this is an addition)
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="text-sm">
+                                <div className="font-medium text-muted-foreground mb-2">
+                                  Proposed:
+                                </div>
+                                <div className="bg-green-50 dark:bg-green-950/30 p-3 rounded border border-green-200 dark:border-green-900 min-h-[80px]">
+                                  {proposal.proposedText || (
+                                    <span className="text-muted-foreground italic">
+                                      (Delete this section)
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Rationale */}
+                          <div className="text-sm bg-muted/50 p-3 rounded">
+                            <span className="font-medium">Rationale:</span> {proposal.rationale}
                           </div>
                         </div>
                       </div>
