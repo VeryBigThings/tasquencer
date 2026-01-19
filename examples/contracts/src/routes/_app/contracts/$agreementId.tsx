@@ -9,13 +9,6 @@ import { Textarea } from '@repo/ui/components/textarea'
 import { ArrowLeft, FileText } from 'lucide-react'
 import type { Id } from '@/convex/_generated/dataModel'
 import { api } from '@/convex/_generated/api'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@repo/ui/components/select'
 
 export const Route = createFileRoute('/_app/contracts/$agreementId')({
   component: AgreementDetailPage,
@@ -101,27 +94,10 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
         {/* Version content viewer */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Agreement Content</CardTitle>
-              {versions.length > 1 && (
-                <Select
-                  value={displayVersion?._id || ''}
-                  onValueChange={(value) => setSelectedVersionId(value)}
-                >
-                  <SelectTrigger className="w-[200px]">
-                    <SelectValue placeholder="Select version" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {versions.map((version: any) => (
-                      <SelectItem key={version._id} value={version._id}>
-                        v{version.versionNumber} ({version.status})
-                        {version._id === agreement.currentVersionId && ' ★'}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+            <CardTitle>
+              Agreement Content
+              {displayVersion && ` - v${displayVersion.versionNumber}`}
+            </CardTitle>
             {displayVersion && (
               <div className="flex items-center gap-2 mt-2">
                 <Badge variant={displayVersion.status === 'ready' ? 'default' : 'outline'}>
@@ -183,6 +159,9 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Version History</CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Click a version to view its content
+            </p>
           </CardHeader>
           <CardContent>
             {versions.length === 0 ? (
@@ -190,12 +169,15 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
             ) : (
               <div className="space-y-3">
                 {versions.map((version: any) => (
-                  <div
+                  <button
                     key={version._id}
-                    className={`p-3 rounded border ${
-                      version._id === agreement.currentVersionId
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border'
+                    onClick={() => setSelectedVersionId(version._id)}
+                    className={`w-full p-3 rounded border text-left transition-all ${
+                      version._id === displayVersion?._id
+                        ? 'border-primary bg-primary/10 ring-2 ring-primary/20'
+                        : version._id === agreement.currentVersionId
+                          ? 'border-primary bg-primary/5 hover:bg-primary/10'
+                          : 'border-border hover:bg-muted/50'
                     }`}
                   >
                     <div className="flex items-start justify-between">
@@ -208,11 +190,23 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
                           <p className="text-sm mt-1">{version.notes}</p>
                         )}
                       </div>
-                      <Badge variant={version.status === 'ready' ? 'default' : 'outline'}>
-                        {version.status}
-                      </Badge>
+                      <div className="flex flex-col items-end gap-1">
+                        <Badge variant={version.status === 'ready' ? 'default' : 'outline'}>
+                          {version.status}
+                        </Badge>
+                        {version._id === agreement.currentVersionId && (
+                          <Badge variant="secondary" className="text-xs">
+                            Current
+                          </Badge>
+                        )}
+                        {version._id === displayVersion?._id && (
+                          <Badge variant="outline" className="text-xs">
+                            Viewing
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
