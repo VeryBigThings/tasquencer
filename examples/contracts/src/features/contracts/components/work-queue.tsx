@@ -70,6 +70,23 @@ function ContractsWorkQueueContent() {
   const availableTasks = useContractWorkQueue()
   const myTasks = useMyClaimedTasks()
 
+  // Split available tasks into those with actions and those without
+  const { tasksWithActions, tasksWithoutActions } = useMemo(() => {
+    const withActions: WorkQueueTask[] = []
+    const withoutActions: WorkQueueTask[] = []
+
+    availableTasks.forEach((task) => {
+      const route = resolveTaskRoute(task)
+      if (route) {
+        withActions.push(task)
+      } else {
+        withoutActions.push(task)
+      }
+    })
+
+    return { tasksWithActions: withActions, tasksWithoutActions: withoutActions }
+  }, [availableTasks])
+
   const columns: WorkQueueColumn<WorkQueueTask>[] = useMemo(
     () => [
       {
@@ -107,12 +124,19 @@ function ContractsWorkQueueContent() {
     [],
   )
 
-  const availableSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
-    if (availableTasks.length === 0) {
+  const withActionsSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
+    if (tasksWithActions.length === 0) {
       return []
     }
-    return [{ key: 'all', items: availableTasks }]
-  }, [availableTasks])
+    return [{ key: 'all', items: tasksWithActions }]
+  }, [tasksWithActions])
+
+  const withoutActionsSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
+    if (tasksWithoutActions.length === 0) {
+      return []
+    }
+    return [{ key: 'all', items: tasksWithoutActions }]
+  }, [tasksWithoutActions])
 
   const myTasksSections: WorkQueueSection<WorkQueueTask>[] = useMemo(() => {
     if (myTasks.length === 0) {
@@ -125,16 +149,19 @@ function ContractsWorkQueueContent() {
     <Tabs defaultValue="available" className="mt-6">
       <TabsList>
         <TabsTrigger value="available">
-          Available Tasks ({availableTasks.length})
+          Available Tasks ({tasksWithActions.length})
         </TabsTrigger>
         <TabsTrigger value="my-tasks">
           My Active Tasks ({myTasks.length})
+        </TabsTrigger>
+        <TabsTrigger value="without-actions">
+          Tasks Without Action ({tasksWithoutActions.length})
         </TabsTrigger>
       </TabsList>
 
       <TabsContent value="available" className="mt-4">
         <WorkQueueTablePresenter
-          sections={availableSections}
+          sections={withActionsSections}
           columns={columns}
           getRowKey={(task) => task.workItemId}
           actions={{
@@ -169,6 +196,23 @@ function ContractsWorkQueueContent() {
               <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
               <p>No active tasks</p>
               <p className="text-sm mt-2">Claim a task from the Available Tasks tab to start working</p>
+            </div>
+          }
+        />
+      </TabsContent>
+
+      <TabsContent value="without-actions" className="mt-4">
+        <WorkQueueTablePresenter
+          sections={withoutActionsSections}
+          columns={columns}
+          getRowKey={(task) => task.workItemId}
+          renderEmpty={
+            <div className="text-center py-12 text-muted-foreground">
+              <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p>No automatic tasks</p>
+              <p className="text-sm mt-2">
+                Automatic tasks (like LLM generation/review) appear here while running
+              </p>
             </div>
           }
         />
