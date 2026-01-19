@@ -97,10 +97,37 @@ const createAgreement = createTool({
   },
 })
 
+const uploadClientDraft = createTool({
+  args: z.object({
+    workItemId: z.string(),
+    clientDraftText: z.string(),
+  }),
+  description:
+    'Upload the client\'s draft agreement text and complete the "Upload Client Draft" task. This triggers automatic LLM review and proposal generation.',
+  handler: async (ctx, { workItemId, clientDraftText }) => {
+    await ctx.runMutation(api.workflows.contracts.api.workflow.completeWorkItem, {
+      workItemId: workItemId as any,
+      args: {
+        name: 'uploadClientDraft' as any,
+        payload: {
+          clientDraftStorageId: 'text-only' as any,
+          clientDraftText,
+        },
+      } as any,
+    })
+
+    return {
+      success: true,
+      message: `Client draft uploaded successfully (${clientDraftText.length} characters). LLM is now reviewing and generating proposals.`,
+    }
+  },
+})
+
 const contractsTools = {
   listAgreements,
   getWorkQueue,
   completeSetupPoliciesTask,
+  uploadClientDraft,
   createAgreement,
 }
 
@@ -115,10 +142,14 @@ You have tools available. When users ask questions about data or want to perform
 2. Wait for the tool result
 3. Then provide a helpful response using the data
 
-For example:
-- "Show agreements" → Use listAgreements tool, then summarize the results
-- "What's in the queue?" → Use getWorkQueue tool, then describe the tasks
-- "Create MSA for X" → Use createAgreement tool with the details
+Available actions:
+- "Show agreements" → Use listAgreements tool, then summarize
+- "What's in the queue?" → Use getWorkQueue tool, then describe tasks
+- "Create MSA for X" → Use createAgreement tool
+- "Complete setup for task Y" → Use completeSetupPoliciesTask tool
+- "Upload client draft: [text]" → Use uploadClientDraft tool with the draft text
+
+When users want to upload a client draft, ask them to paste the text if they haven't already, then use the uploadClientDraft tool.
 
 After calling a tool and seeing its results, ALWAYS generate a follow-up text response explaining what you found or did.`,
   tools: contractsTools,
