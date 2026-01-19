@@ -8,6 +8,7 @@ import { Bot, Send, Loader2, Sparkles } from 'lucide-react'
 export function AIAgentSidebar() {
   const [threadId, setThreadId] = useState<string | null>(null)
   const [input, setInput] = useState('')
+  const [waitingForResponse, setWaitingForResponse] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const createThread = useAction(api.workflows.contracts.agent.createAgentThread)
@@ -18,6 +19,40 @@ export function AIAgentSidebar() {
     api.workflows.contracts.agent.getThreadMessages,
     threadId ? { threadId } : 'skip',
   )
+
+  // Check if agent is still processing
+  // Agent is done when the last message is from assistant with actual text content
+  useEffect(() => {
+    if (!messages || messages.length === 0 || !waitingForResponse) return
+
+    // Filter to non-tool messages
+    const displayMessages = messages.filter((msg: any) => {
+      const messageObj = (msg as any).message || msg
+      return (messageObj as any).role !== 'tool'
+    })
+
+    if (displayMessages.length === 0) return
+
+    const lastMsg = displayMessages[displayMessages.length - 1] as any
+    const messageObj = lastMsg.message || lastMsg
+    const isAssistant = messageObj.role === 'assistant'
+
+    // Extract text content
+    const rawContent = messageObj.content || ''
+    let hasText = false
+
+    if (typeof rawContent === 'string' && rawContent.trim()) {
+      hasText = true
+    } else if (Array.isArray(rawContent)) {
+      const textParts = rawContent.filter((part: any) => part.type === 'text' && part.text?.trim())
+      hasText = textParts.length > 0
+    }
+
+    // If last message is from assistant with text, agent is done
+    if (isAssistant && hasText) {
+      setWaitingForResponse(false)
+    }
+  }, [messages, waitingForResponse])
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -38,6 +73,7 @@ export function AIAgentSidebar() {
 
     const userMessage = input
     setInput('')
+    setWaitingForResponse(true) // Start waiting indicator
 
     try {
       // Send message (mutation) - this saves message and schedules agent response
@@ -45,6 +81,7 @@ export function AIAgentSidebar() {
       await sendMessage({ threadId, prompt: userMessage })
     } catch (error) {
       console.error('Failed to send message:', error)
+      setWaitingForResponse(false)
     }
   }
 
@@ -128,8 +165,8 @@ export function AIAgentSidebar() {
                 </div>
               )
             })}
-            {/* Agent is processing if the last message is from user */}
-            {messages && messages.length > 0 && messages[messages.length - 1]?.message?.role === 'user' && (
+            {/* Show thinking indicator while waiting for response */}
+            {waitingForResponse && (
               <div className="flex justify-start">
                 <div className="bg-muted rounded-lg p-3 flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
