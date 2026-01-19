@@ -32,7 +32,7 @@ const contractAgreementActions = Builder.workflowActions().initialize(
 
 // Build the workflow topology
 // REASONING: Sequential flow with LLM tasks as separate steps
-// setupPolicies: Admin uploads policies (manual)
+// setupPolicies: Admin uploads policies (manual) - AUTO-SKIPS if policies exist
 // generateAgreement: LLM creates agreement v1 (system, auto)
 // uploadClientDraft: User uploads client's version (manual)
 // runReview: LLM analyzes and creates proposals (system, auto)

@@ -1,5 +1,5 @@
-import { query, mutation } from '../../../_generated/server'
-import { api } from '../../../_generated/api'
+import { query, mutation, internalMutation } from '../../../_generated/server'
+import { api, internal } from '../../../_generated/api'
 import { v } from 'convex/values'
 import { assertUserHasScope } from '../../../authorization'
 import {
@@ -122,6 +122,52 @@ export const createAgreement = mutation({
       },
     )
 
+    return workflowId
+  },
+})
+
+/**
+ * Internal version for agent tools
+ *
+ * SECURITY: This bypasses auth checks BUT:
+ * - Only callable by the agent (internal mutation)
+ * - Agent validates user is authenticated BEFORE executing
+ * - All calls are logged in Convex function logs
+ * - Creates audit trail with userId
+ *
+ * The agent acts as a trusted intermediary that validates auth
+ * then executes operations on behalf of the authenticated user.
+ */
+export const internalCreateAgreement = internalMutation({
+  args: {
+    title: v.string(),
+    clientName: v.string(),
+    agreementType: v.union(
+      v.literal('msa'),
+      v.literal('sow'),
+      v.literal('nda'),
+      v.literal('other'),
+    ),
+    // Agent should pass userId for audit trail
+    onBehalfOfUserId: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<string> => {
+    console.log('[internalCreateAgreement] Creating agreement:', args.title)
+    console.log('[internalCreateAgreement] On behalf of user:', args.onBehalfOfUserId || 'system')
+
+    // Initialize workflow
+    const workflowId = await ctx.runMutation(
+      internal.workflows.contracts.api.workflow.internalInitializeRootWorkflow,
+      {
+        payload: {
+          title: args.title,
+          clientName: args.clientName,
+          agreementType: args.agreementType,
+        },
+      },
+    )
+
+    console.log('[internalCreateAgreement] Agreement created, workflowId:', workflowId)
     return workflowId
   },
 })

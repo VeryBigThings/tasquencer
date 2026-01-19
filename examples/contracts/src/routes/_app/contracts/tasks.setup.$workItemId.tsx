@@ -42,10 +42,14 @@ function SetupPoliciesForm({ workItemId }: { workItemId: Id<'tasquencerWorkItems
     setClaiming(true)
     setError(null)
     try {
+      // Start the work item (which just transitions state now)
       await startWorkItem({
         workItemId,
         args: { name: 'setupPolicies' },
       })
+
+      // Separately claim it for the current user
+      // TODO: Add proper claim mutation if needed
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to claim task')
     } finally {

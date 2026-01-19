@@ -45,3 +45,101 @@ export const {
     getWorkItemState,
   },
 } = contractAgreementVersionManager.apiForVersion('v1')
+
+/**
+ * Auto-complete setup policies task when policies already exist
+ * Runs as scheduled mutation after work item is initialized
+ */
+import { internalMutation } from '../../../_generated/server'
+import { internal } from '../../../_generated/api'
+import { v } from 'convex/values'
+
+export const autoCompleteSetupPolicies = internalMutation({
+  args: {
+    workItemId: v.id('tasquencerWorkItems'),
+    policiesCount: v.number(),
+  },
+  handler: async (ctx, { workItemId, policiesCount }) => {
+    console.log('[autoCompleteSetupPolicies] Auto-completing work item:', workItemId)
+
+    // Start the work item (transitions state to 'started')
+    await ctx.runMutation(internal.workflows.contracts.api.workflow.internalStartWorkItem, {
+      workItemId,
+      args: { name: 'setupPolicies' },
+    })
+
+    // Complete the work item
+    await ctx.runMutation(
+      internal.workflows.contracts.api.workflow.internalCompleteWorkItem,
+      {
+        workItemId,
+        args: {
+          name: 'setupPolicies',
+          payload: {
+            policiesUploaded: policiesCount,
+            examplesUploaded: 0,
+          },
+        },
+      },
+    )
+
+    console.log('[autoCompleteSetupPolicies] Work item auto-completed, workflow proceeding to generation')
+  },
+})
+
+/**
+ * Internal version for agent to complete setup policies
+ */
+export const internalCompleteSetupPolicies = internalMutation({
+  args: {
+    workItemId: v.id('tasquencerWorkItems'),
+  },
+  handler: async (ctx, { workItemId }) => {
+    console.log('[internalCompleteSetupPolicies] Completing work item:', workItemId)
+
+    await ctx.runMutation(
+      internal.workflows.contracts.api.workflow.internalCompleteWorkItem,
+      {
+        workItemId,
+        args: {
+          name: 'setupPolicies',
+          payload: {
+            policiesUploaded: 1,
+            examplesUploaded: 0,
+          },
+        },
+      },
+    )
+
+    return { success: true }
+  },
+})
+
+/**
+ * Internal version for agent to upload client draft
+ */
+export const internalUploadClientDraft = internalMutation({
+  args: {
+    workItemId: v.id('tasquencerWorkItems'),
+    clientDraftText: v.string(),
+  },
+  handler: async (ctx, { workItemId, clientDraftText }) => {
+    console.log('[internalUploadClientDraft] Uploading draft, length:', clientDraftText.length)
+
+    await ctx.runMutation(
+      internal.workflows.contracts.api.workflow.internalCompleteWorkItem,
+      {
+        workItemId,
+        args: {
+          name: 'uploadClientDraft',
+          payload: {
+            clientDraftStorageId: 'text-only' as any,
+            clientDraftText,
+          },
+        },
+      },
+    )
+
+    return { success: true }
+  },
+})

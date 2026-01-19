@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useQuery, useAction, useMutation } from 'convex/react'
+import { useQuery, useAction } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import { Button } from '@repo/ui/components/button'
 import { Textarea } from '@repo/ui/components/textarea'
@@ -12,7 +12,7 @@ export function AIAgentSidebar() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const createThread = useAction(api.workflows.contracts.agent.createAgentThread)
-  const sendMessage = useMutation(api.workflows.contracts.agent.sendMessageToAgent)
+  const sendMessage = useAction(api.workflows.contracts.agent.sendMessageToAgent)
 
   // Query messages for the thread
   const messages = useQuery(

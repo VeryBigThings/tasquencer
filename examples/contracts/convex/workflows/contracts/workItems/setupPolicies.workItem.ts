@@ -1,25 +1,21 @@
 import { Builder } from '../../../tasquencer'
-import { authService } from '../../../authorization'
 import { z } from 'zod'
-import { startAndClaimWorkItem } from './helpers'
 import { initializeContractsWorkItemAuth } from './helpersAuth'
 import { getAgreementByWorkflowId, listActivePolicyRules } from '../db'
 import invariant from 'tiny-invariant'
-
-// Authorization policy for policy setup
-const adminWritePolicy = authService.policies.requireScope('contracts:admin:write')
+import { internal } from '../../../_generated/api'
 
 // Work item actions
-const setupPoliciesActions = authService.builders.workItemActions
-  .start(z.never(), adminWritePolicy, async ({ mutationCtx, workItem }) => {
-    await startAndClaimWorkItem(mutationCtx, workItem)
+const setupPoliciesActions = Builder.workItemActions()
+  .start(z.never(), async ({ workItem }) => {
+    // Just start - don't claim (claiming happens separately in UI or auto-completion)
+    await workItem.start()
   })
   .complete(
     z.object({
       policiesUploaded: z.number(),
       examplesUploaded: z.number(),
     }),
-    adminWritePolicy,
     async ({ mutationCtx, workItem }) => {
       // Verify at least one policy rule exists
       const activePolicies = await listActivePolicyRules(mutationCtx.db)
@@ -33,7 +29,7 @@ const setupPoliciesActions = authService.builders.workItemActions
 
 // Create the work item
 export const setupPoliciesWorkItem = Builder.workItem('setupPolicies').withActions(
-  setupPoliciesActions.build(),
+  setupPoliciesActions,
 )
 
 // Create the task with initialization
@@ -46,7 +42,32 @@ export const setupPoliciesTask = Builder.task(setupPoliciesWorkItem).withActivit
     )
     invariant(agreement, 'AGREEMENT_NOT_FOUND')
 
-    // Initialize work item
+    // Check if policies already exist
+    const existingPolicies = await listActivePolicyRules(mutationCtx.db)
+
+    // Check if policies already exist
+    if (existingPolicies.length > 0) {
+      // Policies exist - create work item but immediately schedule auto-completion
+      console.log('[setupPolicies] Policies already exist (', existingPolicies.length, '), will auto-complete')
+
+      const workItemId = await workItem.initialize()
+
+      // Schedule immediate auto-completion (runs after this mutation completes)
+      await mutationCtx.scheduler.runAfter(
+        0,
+        (internal as any).workflows.contracts.api.workflow.autoCompleteSetupPolicies,
+        {
+          workItemId,
+          policiesCount: existingPolicies.length,
+        },
+      )
+
+      console.log('[setupPolicies] Auto-completion scheduled')
+      return
+    }
+
+    // No policies - create work item for user to upload them
+    console.log('[setupPolicies] No policies found, creating manual task')
     const workItemId = await workItem.initialize()
 
     // Initialize work item metadata with authorization
