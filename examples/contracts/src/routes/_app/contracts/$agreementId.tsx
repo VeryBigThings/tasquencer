@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { useContract } from '@/features/contracts/hooks/useContract'
 import { Card, CardContent, CardHeader, CardTitle } from '@repo/ui/components/card'
 import { Badge } from '@repo/ui/components/badge'
@@ -9,6 +9,13 @@ import { Textarea } from '@repo/ui/components/textarea'
 import { ArrowLeft, FileText } from 'lucide-react'
 import type { Id } from '@/convex/_generated/dataModel'
 import { api } from '@/convex/_generated/api'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@repo/ui/components/select'
 
 export const Route = createFileRoute('/_app/contracts/$agreementId')({
   component: AgreementDetailPage,
@@ -55,6 +62,7 @@ function AgreementDetailPage() {
 
 function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
   const contractData = useContract(agreementId)
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
 
   if (!contractData || !contractData.agreement) {
     return <div>Agreement not found</div>
@@ -62,7 +70,11 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
 
   const { agreement, versions, taskStates } = contractData
 
-  const currentVersion = versions.find((v: any) => v._id === agreement.currentVersionId) ?? versions[0]
+  // Use selected version or default to current version
+  const displayVersion =
+    versions.find((v: any) => v._id === selectedVersionId) ||
+    versions.find((v: any) => v._id === agreement.currentVersionId) ||
+    versions[0]
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -86,18 +98,45 @@ function AgreementDetail({ agreementId }: { agreementId: Id<'agreements'> }) {
           </CardHeader>
         </Card>
 
-        {/* Current version content */}
+        {/* Version content viewer */}
         <Card>
           <CardHeader>
-            <CardTitle>
-              Current Version
-              {currentVersion && ` (v${currentVersion.versionNumber})`}
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Agreement Content</CardTitle>
+              {versions.length > 1 && (
+                <Select
+                  value={displayVersion?._id || ''}
+                  onValueChange={(value) => setSelectedVersionId(value)}
+                >
+                  <SelectTrigger className="w-[200px]">
+                    <SelectValue placeholder="Select version" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {versions.map((version: any) => (
+                      <SelectItem key={version._id} value={version._id}>
+                        v{version.versionNumber} ({version.status})
+                        {version._id === agreement.currentVersionId && ' ★'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            {displayVersion && (
+              <div className="flex items-center gap-2 mt-2">
+                <Badge variant={displayVersion.status === 'ready' ? 'default' : 'outline'}>
+                  {displayVersion.status}
+                </Badge>
+                {displayVersion._id === agreement.currentVersionId && (
+                  <Badge variant="secondary">Current</Badge>
+                )}
+              </div>
+            )}
           </CardHeader>
           <CardContent>
-            {currentVersion ? (
+            {displayVersion ? (
               <Textarea
-                value={currentVersion.content}
+                value={displayVersion.content}
                 readOnly
                 className="min-h-[400px] font-mono text-sm"
               />

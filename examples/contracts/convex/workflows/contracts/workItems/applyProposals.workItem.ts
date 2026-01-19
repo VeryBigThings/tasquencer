@@ -8,6 +8,7 @@ import {
   getAgreementByWorkflowId,
   getLatestVersionForAgreement,
   updateAgreementStatus,
+  updateVersionStatus,
   bulkUpdateProposalStatuses,
 } from '../db'
 import invariant from 'tiny-invariant'
@@ -50,6 +51,15 @@ const applyProposalsActions = authService.builders.workItemActions
           payload.rejectedProposalIds,
           'rejected',
         )
+      }
+
+      // Update the latest version status to reflect approval
+      const latestVersion = await getLatestVersionForAgreement(
+        mutationCtx.db,
+        agreement._id,
+      )
+      if (latestVersion) {
+        await updateVersionStatus(mutationCtx.db, latestVersion._id, 'ready')
       }
 
       // Update agreement final status

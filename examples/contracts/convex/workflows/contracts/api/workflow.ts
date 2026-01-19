@@ -117,14 +117,17 @@ export const internalCompleteSetupPolicies = internalMutation({
 
 /**
  * Internal version for agent to upload client draft
+ * SECURITY: Logs userId for audit trail
  */
 export const internalUploadClientDraft = internalMutation({
   args: {
     workItemId: v.id('tasquencerWorkItems'),
     clientDraftText: v.string(),
+    onBehalfOfUserId: v.optional(v.string()),
   },
-  handler: async (ctx, { workItemId, clientDraftText }) => {
+  handler: async (ctx, { workItemId, clientDraftText, onBehalfOfUserId }) => {
     console.log('[internalUploadClientDraft] Uploading draft, length:', clientDraftText.length)
+    console.log('[internalUploadClientDraft] On behalf of user:', onBehalfOfUserId || 'system')
 
     await ctx.runMutation(
       internal.workflows.contracts.api.workflow.internalCompleteWorkItem,

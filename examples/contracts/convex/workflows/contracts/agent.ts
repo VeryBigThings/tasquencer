@@ -109,18 +109,52 @@ const createAgreement = createTool({
 
 const uploadClientDraft = createTool({
   args: z.object({
-    workItemId: z.string(),
+    agreementId: z.string(),
     clientDraftText: z.string(),
   }),
   description:
-    'Upload the client\'s draft agreement text and complete the "Upload Client Draft" task. This triggers automatic LLM review and proposal generation.',
-  handler: async (ctx, { workItemId, clientDraftText }) => {
-    // Use internal mutation that bypasses auth
+    'Upload the client\'s draft agreement text. This will: 1) Find the upload task, 2) Claim it for the user, 3) Upload the draft, 4) Trigger automatic LLM review.',
+  handler: async (ctx: any, { agreementId, clientDraftText }) => {
+    const userId = (ctx as AgentContext).userId
+
+    // Get ALL work items for this agreement (not just unclaimed)
+    const workItems = await ctx.runQuery(
+      (internal as any).workflows.contracts.agent.internalGetWorkItemsForAgreement,
+      { agreementId },
+    )
+
+    console.log('[uploadClientDraft] Found work items:', workItems.length, 'for agreement:', agreementId)
+
+    const uploadTask = workItems.find(
+      (item: any) => item.taskName.toLowerCase().includes('upload'),
+    )
+
+    if (!uploadTask) {
+      throw new Error(`Upload Client Draft task not found for agreement ${agreementId}. Available tasks: ${workItems.map((w: any) => w.taskName).join(', ')}`)
+    }
+
+    console.log('[uploadClientDraft] Found upload task, state:', uploadTask.workItemState)
+
+    // If not already started, claim/start it
+    if (uploadTask.workItemState === 'initialized') {
+      console.log('[uploadClientDraft] Claiming task for user')
+      await ctx.runMutation(
+        (internal as any).workflows.contracts.api.workflow.internalStartWorkItem,
+        {
+          workItemId: uploadTask.workItemId,
+          args: { name: 'uploadClientDraft' },
+        },
+      )
+    }
+
+    // Upload the client draft (with userId for audit)
+    console.log('[uploadClientDraft] Uploading draft text')
     await ctx.runMutation(
       (internal as any).workflows.contracts.api.workflow.internalUploadClientDraft,
       {
-        workItemId: workItemId as any,
+        workItemId: uploadTask.workItemId,
         clientDraftText,
+        onBehalfOfUserId: userId, // Audit trail
       },
     )
 
@@ -131,9 +165,57 @@ const uploadClientDraft = createTool({
   },
 })
 
+const getAgreementWorkflowState = createTool({
+  args: z.object({
+    agreementId: z.string(),
+  }),
+  description:
+    'Get the current workflow state for an agreement. Shows which tasks are completed, which is next, and what actions are available. Use this to understand what step the agreement is at.',
+  handler: async (ctx: any, { agreementId }) => {
+    // Get the agreement to find workflow ID
+    const agreement = await ctx.runQuery(
+      (internal as any).workflows.contracts.agent.internalGetAgreement,
+      { agreementId },
+    )
+
+    if (!agreement) {
+      throw new Error(`Agreement ${agreementId} not found`)
+    }
+
+    // Get task states
+    const taskStates = await ctx.runQuery(
+      (internal as any).workflows.contracts.agent.internalGetTaskStates,
+      { workflowId: agreement.workflowId },
+    )
+
+    // Get work items for this agreement
+    const workItems = await ctx.runQuery(
+      (internal as any).workflows.contracts.agent.internalGetWorkItemsForAgreement,
+      { agreementId },
+    )
+
+    // Find the next enabled task
+    const nextTaskEntry = Object.entries(taskStates).find(
+      ([_, state]) => state === 'enabled',
+    )
+
+    return {
+      agreementTitle: agreement.title,
+      agreementStatus: agreement.status,
+      currentVersionId: agreement.currentVersionId,
+      taskStates,
+      nextTask: nextTaskEntry ? nextTaskEntry[0] : null,
+      nextTaskState: nextTaskEntry ? nextTaskEntry[1] : null,
+      availableWorkItems: workItems.filter((w: any) => w.workItemState === 'initialized'),
+      allWorkItems: workItems,
+    }
+  },
+})
+
 const contractsTools = {
   listAgreements,
   getWorkQueue,
+  getAgreementWorkflowState,
   completeSetupPoliciesTask,
   uploadClientDraft,
   createAgreement,
@@ -145,21 +227,34 @@ export const contractsAgent: any = new Agent(components.agent, {
   languageModel: anthropic('claude-sonnet-4-5'),
   instructions: `You are a helpful AI assistant for the Contracts Workflow System.
 
-You have tools available. When users ask questions about data or want to perform actions, you MUST:
-1. Use the appropriate tool
-2. Wait for the tool result
-3. Then provide a helpful response using the data
+CRITICAL RULE: DO NOT say "Let me check..." or "I'll do X" - JUST DO IT IMMEDIATELY.
+Call tools without announcing. Don't explain what you're about to do - DO IT FIRST, explain after.
 
-Available actions:
-- "Show agreements" → Use listAgreements tool, then summarize
-- "What's in the queue?" → Use getWorkQueue tool, then describe tasks
-- "Create MSA for X" → Use createAgreement tool
-- "Complete setup for task Y" → Use completeSetupPoliciesTask tool
-- "Upload client draft: [text]" → Use uploadClientDraft tool with the draft text
+When users ask questions, immediately call the appropriate tool:
+- "Show agreements" → listAgreements (don't say you'll do it, just do it)
+- "Check queue" → getWorkQueue
+- "Check status of X" → getAgreementWorkflowState with the agreement ID
+- "Create agreement" → createAgreement with params
+- "Upload draft" → getAgreementWorkflowState first, then uploadClientDraft if ready
 
-When users want to upload a client draft, ask them to paste the text if they haven't already, then use the uploadClientDraft tool.
+Your response pattern MUST be:
+1. [CALL TOOL IMMEDIATELY - no explanation]
+2. [SEE RESULTS]
+3. [THEN explain what you found]
 
-After calling a tool and seeing its results, ALWAYS generate a follow-up text response explaining what you found or did.`,
+WRONG:
+"Let me check the status..." [stops, no tool call]
+
+RIGHT:
+[Calls getAgreementWorkflowState immediately]
+[Sees results]
+"The agreement is at step X. Here's what I found: ..."
+
+For checking workflow status before actions:
+- If user wants to upload draft → call getAgreementWorkflowState(agreementId) FIRST
+- Look at nextTask field
+- If uploadClientDraft is enabled → proceed
+- If not → explain current state and what needs to happen first`,
   tools: contractsTools,
 })
 
@@ -218,13 +313,29 @@ export const sendMessageToAgent = action({
       maxSteps: 5,
     })
 
-    console.log('[sendMessageToAgent] First generation - Finish reason:', result.finishReason)
+    console.log('[sendMessageToAgent] First generation:')
+    console.log('  - Finish reason:', result.finishReason)
+    console.log('  - Steps:', result.steps?.length)
+    console.log('  - Text length:', result.text?.length)
+    console.log('  - Tool calls:', result.steps?.flatMap((s: any) => s.toolCalls || []).length)
 
     // If stopped for tool calls, continue
     if (result.finishReason === 'tool-calls') {
-      console.log('[sendMessageToAgent] Continuing after tool calls...')
-      result = await thread.generateText({ maxSteps: 5 })
-      console.log('[sendMessageToAgent] Final response generated')
+      console.log('[sendMessageToAgent] Agent stopped after tool calls, continuing...')
+
+      result = await thread.generateText({
+        maxSteps: 5,
+      })
+
+      console.log('[sendMessageToAgent] Second generation:')
+      console.log('  - Finish reason:', result.finishReason)
+      console.log('  - Steps:', result.steps?.length)
+      console.log('  - Text length:', result.text?.length)
+      console.log('  - Has text response:', !!result.text && result.text.length > 0)
+
+      if (!result.text || result.text.length === 0) {
+        console.error('[sendMessageToAgent] WARNING: Second generation produced no text!')
+      }
     }
 
     return { success: true }
@@ -265,10 +376,19 @@ export const internalListAgreements = internalQuery({
   },
 })
 
+export const internalGetAgreement = internalQuery({
+  args: {
+    agreementId: v.string(),
+  },
+  handler: async (ctx, { agreementId }) => {
+    return await ctx.db.get(agreementId as any)
+  },
+})
+
 export const internalGetWorkQueue = internalQuery({
   args: {},
   handler: async (ctx) => {
-    // Get all initialized work items (available to claim)
+    // Get all work items (not just initialized)
     const metadata = await ctx.db.query('contractsWorkItems').collect()
 
     const workItems = await Promise.all(
@@ -291,6 +411,60 @@ export const internalGetWorkQueue = internalQuery({
       }),
     )
 
+    // Return initialized tasks (unclaimed) for UI queue display
     return workItems.filter((item: any) => item.workItemState === 'initialized')
+  },
+})
+
+/**
+ * Get ALL work items for a specific agreement (any state)
+ * Used by agent tools to find tasks regardless of state
+ */
+export const internalGetWorkItemsForAgreement = internalQuery({
+  args: {
+    agreementId: v.string(),
+  },
+  handler: async (ctx, { agreementId }) => {
+    // Get all work items for this agreement
+    const metadata = await ctx.db
+      .query('contractsWorkItems')
+      .filter((q) => q.eq(q.field('aggregateTableId'), agreementId as any))
+      .collect()
+
+    const workItems = await Promise.all(
+      metadata.map(async (meta) => {
+        const workItem = await ctx.db.get(meta.workItemId)
+
+        return {
+          workItemId: meta.workItemId,
+          taskName: meta.payload.taskName,
+          workItemState: workItem?.state,
+          payload: meta.payload,
+        }
+      }),
+    )
+
+    return workItems
+  },
+})
+
+export const internalGetTaskStates = internalQuery({
+  args: {
+    workflowId: v.string(),
+  },
+  handler: async (ctx, { workflowId }) => {
+    // Get all tasks for this workflow
+    const tasks = await ctx.db
+      .query('tasquencerTasks')
+      .filter((q) => q.eq(q.field('workflowId'), workflowId as any))
+      .collect()
+
+    // Map task name to state
+    const taskStates: Record<string, string> = {}
+    tasks.forEach((task) => {
+      taskStates[task.name] = task.state
+    })
+
+    return taskStates
   },
 })
