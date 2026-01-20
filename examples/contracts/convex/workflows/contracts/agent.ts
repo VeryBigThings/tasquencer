@@ -1,4 +1,4 @@
-import { Agent, createTool, listMessages } from '@convex-dev/agent'
+import { Agent, createTool, listMessages, stepCountIs } from '@convex-dev/agent'
 import { anthropic } from '@ai-sdk/anthropic'
 import { components, internal } from '../../_generated/api'
 import { action, query, internalQuery } from '../../_generated/server'
@@ -165,6 +165,42 @@ const uploadClientDraft = createTool({
   },
 })
 
+const getAgreementVersionContent = createTool({
+  args: z.object({
+    agreementId: z.string().optional(),
+    workflowId: z.string().optional(),
+    versionId: z.string().optional(),
+  }),
+  description:
+    'Get the content of an agreement version. You can provide agreementId OR workflowId. If versionId is not provided, returns the latest version. Use this to see the actual agreement text.',
+  handler: async (ctx: any, { agreementId, workflowId, versionId }) => {
+    let finalAgreementId = agreementId
+
+    // If workflowId provided instead, convert to agreementId first
+    if (!finalAgreementId && workflowId) {
+      const agreement = await ctx.runQuery(
+        (internal as any).workflows.contracts.agent.internalGetAgreementByWorkflowId,
+        { workflowId },
+      )
+      if (!agreement) {
+        throw new Error(`No agreement found for workflowId: ${workflowId}`)
+      }
+      finalAgreementId = agreement._id
+    }
+
+    if (!finalAgreementId) {
+      throw new Error('Must provide either agreementId or workflowId')
+    }
+
+    const result = await ctx.runQuery(
+      (internal as any).workflows.contracts.agent.internalGetAgreementVersionContent,
+      { agreementId: finalAgreementId, versionId },
+    )
+
+    return result
+  },
+})
+
 const getAgreementWorkflowState = createTool({
   args: z.object({
     agreementId: z.string(),
@@ -172,6 +208,8 @@ const getAgreementWorkflowState = createTool({
   description:
     'Get the current workflow state for an agreement. Shows which tasks are completed, which is next, and what actions are available. Use this to understand what step the agreement is at.',
   handler: async (ctx: any, { agreementId }) => {
+    console.log('[getAgreementWorkflowState] Getting state for agreement:', agreementId)
+
     // Get the agreement to find workflow ID
     const agreement = await ctx.runQuery(
       (internal as any).workflows.contracts.agent.internalGetAgreement,
@@ -182,11 +220,15 @@ const getAgreementWorkflowState = createTool({
       throw new Error(`Agreement ${agreementId} not found`)
     }
 
-    // Get task states
+    console.log('[getAgreementWorkflowState] Agreement found, workflowId:', agreement.workflowId)
+
+    // Get task states - make sure workflowId is passed correctly
     const taskStates = await ctx.runQuery(
       (internal as any).workflows.contracts.agent.internalGetTaskStates,
-      { workflowId: agreement.workflowId },
+      { workflowId: agreement.workflowId as string },
     )
+
+    console.log('[getAgreementWorkflowState] Task states retrieved:', Object.keys(taskStates).length, 'tasks')
 
     // Get work items for this agreement
     const workItems = await ctx.runQuery(
@@ -199,13 +241,15 @@ const getAgreementWorkflowState = createTool({
       ([_, state]) => state === 'enabled',
     )
 
+    console.log('[getAgreementWorkflowState] Next task:', nextTaskEntry ? nextTaskEntry[0] : 'none')
+
     return {
       agreementTitle: agreement.title,
       agreementStatus: agreement.status,
       currentVersionId: agreement.currentVersionId,
       taskStates,
       nextTask: nextTaskEntry ? nextTaskEntry[0] : null,
-      nextTaskState: nextTaskEntry ? nextTaskEntry[1] : null,
+      nextTaskState: nextTaskEntry ? nextTaskEntry[1] as string : null,
       availableWorkItems: workItems.filter((w: any) => w.workItemState === 'initialized'),
       allWorkItems: workItems,
     }
@@ -216,6 +260,7 @@ const contractsTools = {
   listAgreements,
   getWorkQueue,
   getAgreementWorkflowState,
+  getAgreementVersionContent,
   completeSetupPoliciesTask,
   uploadClientDraft,
   createAgreement,
@@ -227,35 +272,36 @@ export const contractsAgent: any = new Agent(components.agent, {
   languageModel: anthropic('claude-sonnet-4-5'),
   instructions: `You are a helpful AI assistant for the Contracts Workflow System.
 
-CRITICAL RULE: DO NOT say "Let me check..." or "I'll do X" - JUST DO IT IMMEDIATELY.
-Call tools without announcing. Don't explain what you're about to do - DO IT FIRST, explain after.
+When users ask questions or request actions:
+1. Use your tools to get data or perform actions
+2. After the tool executes, YOU MUST provide a helpful text response explaining what happened
 
-When users ask questions, immediately call the appropriate tool:
-- "Show agreements" → listAgreements (don't say you'll do it, just do it)
-- "Check queue" → getWorkQueue
-- "Check status of X" → getAgreementWorkflowState with the agreement ID
-- "Create agreement" → createAgreement with params
-- "Upload draft" → getAgreementWorkflowState first, then uploadClientDraft if ready
+Available tools:
+- listAgreements: See all agreements
+- getWorkQueue: See pending tasks
+- getAgreementWorkflowState: Check which step an agreement is at
+- getAgreementVersionContent: Read the actual agreement text
+- createAgreement: Create new agreement
+- completeSetupPoliciesTask: Complete first workflow step
+- uploadClientDraft: Upload client's version
 
-Your response pattern MUST be:
-1. [CALL TOOL IMMEDIATELY - no explanation]
-2. [SEE RESULTS]
-3. [THEN explain what you found]
+IMPORTANT: After calling ANY tool, you MUST generate a text response.
+- If you create an agreement → Confirm it was created and explain next steps
+- If you check status → Summarize what you found
+- If you upload draft → Confirm upload and mention LLM review will start
 
-WRONG:
-"Let me check the status..." [stops, no tool call]
+Example flow:
+User: "Create MSA for Smith"
+You: [Call createAgreement tool]
+     [Tool returns workflowId]
+     "I've created the MSA agreement for Smith. The workflow has started and the LLM is now generating the first version automatically. You can check the work queue to monitor progress."
 
-RIGHT:
-[Calls getAgreementWorkflowState immediately]
-[Sees results]
-"The agreement is at step X. Here's what I found: ..."
+NEVER stop after calling a tool without explaining the results.
 
-For checking workflow status before actions:
-- If user wants to upload draft → call getAgreementWorkflowState(agreementId) FIRST
-- Look at nextTask field
-- If uploadClientDraft is enabled → proceed
-- If not → explain current state and what needs to happen first`,
+TIP: When you see workflowId in queue results, use getAgreementVersionContent with workflowId parameter to get the agreement content.`,
   tools: contractsTools,
+  // Enable automatic continuation after tool calls
+  stopWhen: stepCountIs(10), // Continue for up to 10 steps, allowing tool calls + final text
 })
 
 /**
@@ -307,35 +353,21 @@ export const sendMessageToAgent = action({
     // Continue thread and generate response WITH user context
     const { thread } = await contractsAgent.continueThread(agentCtx as any, { threadId })
 
-    // First generation
-    let result = await thread.generateText({
+    // Generate with stopWhen configured in agent (stepCountIs(10))
+    // This enables automatic continuation after tool calls
+    const result = await thread.generateText({
       prompt,
-      maxSteps: 5,
     })
 
-    console.log('[sendMessageToAgent] First generation:')
+    console.log('[sendMessageToAgent] Generation complete:')
     console.log('  - Finish reason:', result.finishReason)
-    console.log('  - Steps:', result.steps?.length)
-    console.log('  - Text length:', result.text?.length)
-    console.log('  - Tool calls:', result.steps?.flatMap((s: any) => s.toolCalls || []).length)
+    console.log('  - Total steps:', result.steps?.length)
+    console.log('  - Final text length:', result.text?.length)
+    console.log('  - Tool calls made:', result.steps?.flatMap((s: any) => s.toolCalls || []).length)
 
-    // If stopped for tool calls, continue
-    if (result.finishReason === 'tool-calls') {
-      console.log('[sendMessageToAgent] Agent stopped after tool calls, continuing...')
-
-      result = await thread.generateText({
-        maxSteps: 5,
-      })
-
-      console.log('[sendMessageToAgent] Second generation:')
-      console.log('  - Finish reason:', result.finishReason)
-      console.log('  - Steps:', result.steps?.length)
-      console.log('  - Text length:', result.text?.length)
-      console.log('  - Has text response:', !!result.text && result.text.length > 0)
-
-      if (!result.text || result.text.length === 0) {
-        console.error('[sendMessageToAgent] WARNING: Second generation produced no text!')
-      }
+    if (!result.text || result.text.length === 0) {
+      console.error('[sendMessageToAgent] WARNING: Agent still produced no text!')
+      console.error('[sendMessageToAgent] Steps taken:', result.steps?.length, '/ Finish:', result.finishReason)
     }
 
     return { success: true }
@@ -382,6 +414,80 @@ export const internalGetAgreement = internalQuery({
   },
   handler: async (ctx, { agreementId }) => {
     return await ctx.db.get(agreementId as any)
+  },
+})
+
+/**
+ * Get agreement by workflow ID
+ * Uses existing domain function (Clean Architecture)
+ */
+import { getAgreementByWorkflowId as dbGetAgreementByWorkflowId } from './db'
+
+export const internalGetAgreementByWorkflowId = internalQuery({
+  args: {
+    workflowId: v.string(),
+  },
+  handler: async (ctx, { workflowId }) => {
+    return await dbGetAgreementByWorkflowId(ctx.db, workflowId as any)
+  },
+})
+
+/**
+ * Get agreement version content
+ * Uses existing domain functions (Clean Architecture pattern)
+ */
+import { getAgreementById, getLatestVersionForAgreement } from './db'
+
+export const internalGetAgreementVersionContent = internalQuery({
+  args: {
+    agreementId: v.string(),
+    versionId: v.optional(v.string()),
+  },
+  handler: async (ctx, { agreementId, versionId }) => {
+    // Use domain function for agreement
+    const agreement = await getAgreementById(ctx.db, agreementId as any)
+    if (!agreement) {
+      return null
+    }
+
+    // If specific version requested, get that one
+    let version: any
+    if (versionId) {
+      version = await ctx.db.get(versionId as any)
+    } else {
+      // Otherwise get latest version using domain function
+      version = await getLatestVersionForAgreement(ctx.db, agreementId as any)
+    }
+
+    if (!version) {
+      return {
+        agreement: {
+          _id: agreement._id,
+          title: agreement.title,
+          clientName: agreement.clientName,
+          status: agreement.status,
+        },
+        version: null,
+        message: 'No version created yet',
+      }
+    }
+
+    return {
+      agreement: {
+        _id: agreement._id,
+        title: agreement.title,
+        clientName: agreement.clientName,
+        status: agreement.status,
+      },
+      version: {
+        _id: version._id,
+        versionNumber: version.versionNumber,
+        content: version.content,
+        status: version.status,
+        notes: version.notes || null,
+        createdAt: version.createdAt,
+      },
+    }
   },
 })
 
@@ -453,11 +559,20 @@ export const internalGetTaskStates = internalQuery({
     workflowId: v.string(),
   },
   handler: async (ctx, { workflowId }) => {
+    console.log('[internalGetTaskStates] Querying tasks for workflowId:', workflowId)
+
+    if (!workflowId) {
+      console.error('[internalGetTaskStates] ERROR: workflowId is empty or undefined')
+      return {}
+    }
+
     // Get all tasks for this workflow
     const tasks = await ctx.db
       .query('tasquencerTasks')
       .filter((q) => q.eq(q.field('workflowId'), workflowId as any))
       .collect()
+
+    console.log('[internalGetTaskStates] Found tasks:', tasks.length)
 
     // Map task name to state
     const taskStates: Record<string, string> = {}

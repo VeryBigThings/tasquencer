@@ -48,7 +48,7 @@ export const Route = createRootRouteWithContext<{
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'Tasquencer Example / Greeting workflow',
+        title: 'Tasquencer: Contracts workflow',
       },
     ],
     links: [
