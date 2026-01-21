@@ -19,7 +19,8 @@
     "test:coverage": "vitest run --coverage --coverage.reporter=text",
     "typecheck": "tsc --noEmit",
     "scaffold": "tsx cli/scaffold/index.ts",
-    "mcp:contracts": "tsx src/mcp/contracts-work-items.ts"
+    "mcp:contracts": "tsx src/mcp/contracts-work-items.ts",
+    "mcp:track": "tsx src/mcp/contracts-track.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.15",

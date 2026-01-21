@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "n": "lUzjKB6UKFKGvGq_OJkdB8wYQhIuyITYBtJwRzqXcZYeL2QflVK9z7uAXs58_IcoLXLT60o496pMO78YroWX54loMDxoS__CVocOLS__qSmG8-N348OyWNiBHn2kEHLtD_oa1BytcMI8D5RRJcOzO4heCcST9yYMHEYyWGnhv1dO4pvo7rp-YLWzYSPUbMOFsaGY3M5DRSiQvAM-oKHCHN4gYg6D-U-KK26A5glEnpFeOHjddO6RmD915VUNENU_KH3JENwqCEh3cnseoJMtIZ1mcqUgrnspriXXNzAidFCl9egegfNTqqKr-gg5GJm8rUsHAu0hFtYVvIn9-1Gtvw",
+      "e": "AQAB",
+      "kid": "mcp-key-1",
+      "alg": "RS256",
+      "use": "sig"
+    }
+  ]
+}
