@@ -193,6 +193,43 @@ export interface DeleteResult {
 }
 
 /**
+ * Cross-track reference
+ *
+ * Represents a typed relationship between entities across different tracks.
+ * Used for linking related entities in different workflow contexts.
+ */
+export interface CrossTrackReference {
+  /** Unique reference ID */
+  id: string;
+
+  /** Relationship type/label (e.g., "depends-on", "related-to", "supersedes") */
+  relationshipType: string;
+
+  /** Source entity ID */
+  sourceEntityId: string;
+
+  /** Source model/table name */
+  sourceModelName: string;
+
+  /** Target entity ID */
+  targetEntityId: string;
+
+  /** Target model/table name */
+  targetModelName: string;
+
+  /** Optional metadata about the relationship */
+  metadata?: Record<string, any>;
+
+  /** When the reference was created (Unix timestamp in milliseconds) */
+  createdAt: number;
+}
+
+/**
+ * Direction filter for cross-track reference queries
+ */
+export type ReferenceDirection = 'outgoing' | 'incoming' | 'both';
+
+/**
  * Data Access Protocol Interface
  *
  * Provides standardized CRUD operations and querying.
@@ -280,4 +317,54 @@ export interface IDataAccessProtocol {
     filters: FilterGroup,
     context: ProtocolContext
   ): Promise<DeleteResult>;
+
+  /**
+   * Get cross-track references for an entity
+   *
+   * Returns references where the entity is source (outgoing), target (incoming), or both.
+   * Multiple references with the same source->target but different relationshipTypes are allowed.
+   *
+   * @param entityId - Entity ID to get references for
+   * @param entityModelName - Model name of the entity
+   * @param direction - Filter by reference direction (default: 'both')
+   * @param context - Authorization context
+   * @returns Array of cross-track references
+   */
+  getCrossTrackReferences(
+    entityId: string,
+    entityModelName: string,
+    direction: ReferenceDirection,
+    context: ProtocolContext
+  ): Promise<CrossTrackReference[]>;
+
+  /**
+   * Create a cross-track reference
+   *
+   * Links two entities across tracks with a typed relationship.
+   * The id and createdAt are set automatically server-side.
+   *
+   * Note: Multiple references with the same source/target but different
+   * relationshipTypes are allowed (e.g., entity A can both "depends-on"
+   * and "relates-to" entity B).
+   *
+   * @param reference - Reference data (without id and createdAt)
+   * @param context - Authorization context
+   * @returns The created reference with id and createdAt
+   */
+  createCrossTrackReference(
+    reference: Omit<CrossTrackReference, 'id' | 'createdAt'>,
+    context: ProtocolContext
+  ): Promise<CrossTrackReference>;
+
+  /**
+   * Delete a cross-track reference by ID
+   *
+   * @param referenceId - Reference ID to delete
+   * @param context - Authorization context
+   * @returns true if deleted, false if not found
+   */
+  deleteCrossTrackReference(
+    referenceId: string,
+    context: ProtocolContext
+  ): Promise<boolean>;
 }
