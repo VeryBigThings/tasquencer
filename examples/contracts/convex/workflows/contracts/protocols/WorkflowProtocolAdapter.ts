@@ -152,24 +152,19 @@ export class WorkflowProtocolAdapter implements IWorkflowProtocol {
     context: ProtocolContext,
   ): Promise<WorkflowAction[]> {
     // Get agreement
-    const agreement = await this.client.query(
-      api.workflows.contracts.db.getAgreementById as any,
+    const result = await this.client.query(
+      api.workflows.contracts.api.agreements.getAgreement as any,
       {
         agreementId: entityId as Id<'agreements'>,
       },
     )
 
-    if (!agreement) {
+    if (!result || !result.agreement) {
       throw new Error(`Agreement '${entityId}' not found`)
     }
 
-    // Get workflow state to find all work items
-    const workflowState = await this.client.query(
-      api.workflows.contracts.api.workflow.helpers.getWorkflowTaskStates as any,
-      {
-        workflowId: agreement.workflowId,
-      },
-    )
+    const agreement = result.agreement
+    const workflowState = result.taskStates
 
     if (!workflowState) {
       return []
@@ -268,24 +263,19 @@ export class WorkflowProtocolAdapter implements IWorkflowProtocol {
       const workItemType = parts.slice(1).join('_')
 
       // Get agreement
-      const agreement = await this.client.query(
-        api.workflows.contracts.db.getAgreementById as any,
+      const result = await this.client.query(
+        api.workflows.contracts.api.agreements.getAgreement as any,
         {
           agreementId: entityId as Id<'agreements'>,
         },
       )
 
-      if (!agreement) {
+      if (!result || !result.agreement) {
         throw new Error(`Agreement '${entityId}' not found`)
       }
 
-      // Find matching work item
-      const workflowState = await this.client.query(
-        api.workflows.contracts.api.workflow.helpers.getWorkflowTaskStates as any,
-        {
-          workflowId: agreement.workflowId,
-        },
-      )
+      const agreement = result.agreement
+      const workflowState = result.taskStates
 
       if (!workflowState) {
         throw new Error('Workflow not found')
@@ -377,24 +367,19 @@ export class WorkflowProtocolAdapter implements IWorkflowProtocol {
     context?: ProtocolContext,
   ): Promise<ActionHistoryEntry[]> {
     // Get agreement
-    const agreement = await this.client.query(
-      api.workflows.contracts.db.getAgreementById as any,
+    const result = await this.client.query(
+      api.workflows.contracts.api.agreements.getAgreement as any,
       {
         agreementId: entityId as Id<'agreements'>,
       },
     )
 
-    if (!agreement) {
+    if (!result || !result.agreement) {
       throw new Error(`Agreement '${entityId}' not found`)
     }
 
-    // Get workflow state
-    const workflowState = await this.client.query(
-      api.workflows.contracts.api.workflow.helpers.getWorkflowTaskStates as any,
-      {
-        workflowId: agreement.workflowId,
-      },
-    )
+    const agreement = result.agreement
+    const workflowState = result.taskStates
 
     if (!workflowState) {
       return []
